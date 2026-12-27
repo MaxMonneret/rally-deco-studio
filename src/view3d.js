@@ -13,8 +13,8 @@ function init3D() {
   const cam = T3.camera = new THREE.PerspectiveCamera(32, 1, 200, 200000);
   const oc = T3.controls = new THREE.OrbitControls(cam, el); oc.enableDamping = true; oc.dampingFactor = 0.08; oc.maxPolarAngle = Math.PI * 0.495; oc.minDistance = 1200; oc.maxDistance = 90000;
   // éclairage
-  sc.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 0.7));
-  const sun = T3.sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(-5000, 9000, 6000); sun.castShadow = true;
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 0.78));
+  const sun = T3.sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(-5000, 9000, 6000); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sh = sun.shadow.camera; sh.left = -7000; sh.right = 7000; sh.top = 7000; sh.bottom = -7000; sh.near = 100; sh.far = 30000; sun.shadow.bias = -0.0004;
   sc.add(sun);
   const fill = new THREE.DirectionalLight(0xdfe8ff, 0.2); fill.position.set(6000, 3000, -5000); sc.add(fill);
@@ -90,8 +90,9 @@ function surfX(v, y, z, front) { const F = hullField(v); for (let d = 0; d < v.L
 function surfY(v, x, z) { const F = hullField(v); for (let y = v.H + 20; y > 0; y -= 4) if (F.f(x, y, z) < 0) return y; return 0; }
 function surfZ(v, x, y) { const F = hullField(v); for (let z = v.W / 2 + 20; z > 0; z -= 4) if (F.body(x, y, z) < 0) return z; return v.W / 2; }
 function wheelGroup(r, w) {
+  const col = V().rim && T3.opts.wheel === 'alu' ? V().rim : T3.opts.wheel;
   const g = new THREE.Group(), std = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide, envMapIntensity: 0.8 });
-  const rim = std({ alu: 0xc9ced6, gold: 0xc99a25, black: 0x1b1c1f, white: 0xf0f0f0 }[T3.opts.wheel] || 0xc9ced6, 0.32, T3.opts.wheel === 'white' ? 0 : 0.55), dk = std(0x17181a, 0.7, 0.3);
+  const rim = std({ alu: 0xc9ced6, gold: 0xc99a25, black: 0x1b1c1f, white: 0xd2d4d6 }[col] || 0xc9ced6, 0.32, col === 'white' ? 0 : 0.55), dk = std(0x17181a, 0.7, 0.3);
   const lathe = (pts, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 56), mat); m.rotation.x = Math.PI / 2; m.castShadow = true; g.add(m); return m; };
   const R = r * 0.68, h = w / 2, b = Math.min(28, w * 0.16);
   lathe([[R, -h], [r - b, -h], [r - b * .3, -h + b * .3], [r, -h + b], [r, h - b], [r - b * .3, h - b * .3], [r - b, h], [R + 6, h + 3], [R, h - 4]], std(0x121314, 0.92, 0)); // pneu
@@ -112,9 +113,9 @@ function build3D() {
   T3.dirty = true; T3.fitDist = Math.max(L, H * 1.7) * 1.12;
   if (MODEL.tris && addModelMeshes(g, v)) return;
   const h = hullMesh(v), geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(h.pos.slice(), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(h.nor, 3)); geo.setAttribute('aDark', new THREE.BufferAttribute(h.dark, 1)); geo.setIndex(h.idx);
+  geo.setAttribute('position', new THREE.BufferAttribute(h.pos.slice(), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(h.nor, 3)); geo.setAttribute('aDark', new THREE.BufferAttribute(h.dark, 1)); const ed = new Float32Array(h.dark.length); for (let i = 0; i < ed.length; i++) ed[i] = h.pos[i * 3 + 1] - topY(v, Math.max(0, Math.min(v.L, v.L / 2 - h.pos[i * 3]))) + 70; geo.setAttribute('aEdge', new THREE.BufferAttribute(ed, 1)); geo.setIndex(h.idx);
   const body = new THREE.Mesh(geo, T3.bodyMat); body.castShadow = true; body.receiveShadow = true; g.add(body);
-  const tw = v.id === 'truck' ? 280 : Math.min(290, W * 0.118);
+  const tw = v.id === 'truck' ? 280 : Math.min(290, W * 0.118) + (v.flare || 0) * .5;
   for (const w of v.wheels) for (const sd of [-1, 1]) {
     const wg = wheelGroup(w.r, tw), z = surfZ(v, w.x, w.r * 2.3) - tw / 2 - 14; if (sd < 0) wg.rotation.y = Math.PI; wg.position.set(X3(w.x), w.r, sd * z); g.add(wg);
   }
@@ -128,7 +129,7 @@ function build3D() {
     for (let i = 0; i < 4; i++) { const z = (i - 1.5) * r * 2.35, x = surfX(v, y - r, z, true), a = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .6, 95, 32), black), b = new THREE.Mesh(new THREE.SphereGeometry(r * .9, 28, 12, 0, 6.2832, 0, 1.1), lens);
       a.rotation.z = -Math.PI / 2; a.position.set(X3(x) + 30, y, z); b.rotation.z = -Math.PI / 2; b.scale.y = .35; b.position.set(X3(x) + 62, y, z); a.castShadow = true; g.add(a, b); }
   }
-  if (T3.opts.wing && v.id !== 'truck') { // becquet de toit
+  if ((T3.opts.wing || v.wing) && v.id !== 'truck') { // becquet de toit
     const xw = v.rg[0] + 10, yw = surfY(v, xw, 0), ww = surfZ(v, xw, yw - 90) * 1.8, sh = new THREE.Shape(); sh.moveTo(60, -4); sh.quadraticCurveTo(-80, 34, -250, 30); sh.lineTo(-250, 14); sh.quadraticCurveTo(-90, 8, 60, -26); sh.closePath();
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: ww, bevelEnabled: false }), black); m.position.set(X3(xw), yw, -ww / 2); m.material.side = THREE.DoubleSide; m.castShadow = true; g.add(m);
   }

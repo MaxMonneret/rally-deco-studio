@@ -108,13 +108,15 @@ function topY(v, x) {
 
 /** géométrie issue d'un plan réel (silhouettes extraites) ; null si la vue n'existe pas dans le plan */
 function silGeom(v, view) {
-  const { L, H, W, sil } = v, g = { body: [], glass: sil.glass[view] || [], dark: [], light: [], wheels: [], lines: [], det: (sil.det && sil.det[view]) || [] };
+  const { L, H, W, sil } = v, g = { body: [], glass: sil.glass[view] || [], dark: [], light: [], wheels: [], lines: ((sil.lines || {})[view] || []).slice(), det: (sil.det && sil.det[view]) || [] };
   if (view === 'left' || view === 'right') {
     const fx = x => view === 'right' ? L - x : x; g.body = [sil.side.map(p => [fx(p[0]), H - p[1]])];
     for (const w of v.wheels) g.wheels.push({ cx: fx(w.x), cy: H - w.r, r: w.r, arch: w.ar || w.r + 35 });
     v.door.forEach(x => g.lines.push([[fx(x), H - v.belt + 20], [fx(x), H - v.clear - 60]])); return g;
   }
-  if (view === 'top') { if (!sil.glass.top || !sil.glass.top.length) return null; g.body = [[...v.plan.map(p => [W / 2 - p[1], p[0]]), ...v.plan.slice().reverse().map(p => [W / 2 + p[1], p[0]])]]; return g; }
+  if (view === 'top') { if (!sil.glass.top || !sil.glass.top.length) return null; let pl = v.plan;
+    if (v.flare) { pl = []; for (let i = 0; i <= 150; i++) { const x = L * i / 150; pl.push([x, interp(v.plan, x) + flareAt(v, x, v.wheels[0].r)]); } }
+    g.body = [[...pl.map(p => [W / 2 - p[1], p[0]]), ...pl.slice().reverse().map(p => [W / 2 + p[1], p[0]])]]; return g; }
   if (!sil.body || !sil.body[view] || !g.glass.length) return null; g.body = sil.body[view];
   return g;
 }

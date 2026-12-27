@@ -31,7 +31,7 @@ main{display:grid;grid-template-columns:310px minmax(0,1fr) 292px;min-height:0}
 aside{background:var(--panel);overflow:auto;padding:10px;min-height:0}
 #left{border-right:1px solid var(--line)}#right{border-left:1px solid var(--line)}
 .tabs{display:flex;gap:2px;margin:-10px -10px 10px;border-bottom:1px solid var(--line);position:sticky;top:-10px;background:var(--panel);z-index:2}
-.tab{flex:1;border:0;border-radius:0;background:none;padding:10px 4px;color:var(--mut)}.tab.on{color:#fff;box-shadow:inset 0 -2px var(--acc)}
+.tab{flex:1;font-size:12px;white-space:nowrap;border:0;border-radius:0;background:none;padding:10px 2px;color:var(--mut)}.tab.on{color:#fff;box-shadow:inset 0 -2px var(--acc)}
 .tabp{display:none}.tabp.on{display:block}
 .hint{color:var(--mut);font-size:12px;margin:4px 0 8px;white-space:pre-line}
 .ptitle{font-weight:700;margin:2px 0 6px}.ptitle small{font-weight:400;color:var(--mut)}.ptitle.small{font-size:12px;color:var(--mut);margin-top:10px;text-transform:uppercase;letter-spacing:.5px}
@@ -95,6 +95,7 @@ code{background:#12151a;padding:1px 5px;border-radius:4px}
 
     <section id="tAuto" class="tabp on">
       <p class="hint">Choisissez un style : l'appli compose une déco complète (côtés, capot, toit, coffre, faces) en <b>couleurs vinyle superposées</b>, avec ronds de porte, équipage, sponsors et bandeau pare-brise. Tout reste modifiable.</p>
+      <label class="f">Palette de couleurs<select id="aPal"></select></label>
       <div id="styleList"></div>
       <div class="grid2">
         <label class="f">N° course<input id="aNum" value="12"></label>
@@ -8718,13 +8719,15 @@ function topY(v, x) {
 
 /** géométrie issue d'un plan réel (silhouettes extraites) ; null si la vue n'existe pas dans le plan */
 function silGeom(v, view) {
-  const { L, H, W, sil } = v, g = { body: [], glass: sil.glass[view] || [], dark: [], light: [], wheels: [], lines: [], det: (sil.det && sil.det[view]) || [] };
+  const { L, H, W, sil } = v, g = { body: [], glass: sil.glass[view] || [], dark: [], light: [], wheels: [], lines: ((sil.lines || {})[view] || []).slice(), det: (sil.det && sil.det[view]) || [] };
   if (view === 'left' || view === 'right') {
     const fx = x => view === 'right' ? L - x : x; g.body = [sil.side.map(p => [fx(p[0]), H - p[1]])];
     for (const w of v.wheels) g.wheels.push({ cx: fx(w.x), cy: H - w.r, r: w.r, arch: w.ar || w.r + 35 });
     v.door.forEach(x => g.lines.push([[fx(x), H - v.belt + 20], [fx(x), H - v.clear - 60]])); return g;
   }
-  if (view === 'top') { if (!sil.glass.top || !sil.glass.top.length) return null; g.body = [[...v.plan.map(p => [W / 2 - p[1], p[0]]), ...v.plan.slice().reverse().map(p => [W / 2 + p[1], p[0]])]]; return g; }
+  if (view === 'top') { if (!sil.glass.top || !sil.glass.top.length) return null; let pl = v.plan;
+    if (v.flare) { pl = []; for (let i = 0; i <= 150; i++) { const x = L * i / 150; pl.push([x, interp(v.plan, x) + flareAt(v, x, v.wheels[0].r)]); } }
+    g.body = [[...pl.map(p => [W / 2 - p[1], p[0]]), ...pl.slice().reverse().map(p => [W / 2 + p[1], p[0]])]]; return g; }
   if (!sil.body || !sil.body[view] || !g.glass.length) return null; g.body = sil.body[view];
   return g;
 }
@@ -8857,6 +8860,92 @@ function clipRings(v, view, glass) {
 function getVehicle(id) {
   const v = VEHICLES[id]; v.id = id; return v;
 }
+
+/* ---- cars.js ---- */
+/* ===== cars.js : voitures de rallye dessinées à la main (Clio 2 RS, Saxo VTS) + versions F2000 =====
+ * Cotes hors-tout d'après fiches publiques ; formes redessinées (pas un relevé) : pour une découpe au mm, importer le plan réel.
+ * Points en (x depuis l'avant, hauteur) pour le profil, (z depuis l'axe, hauteur) pour les faces.
+ */
+'use strict';
+const RED = '#b3262b', LAMP = '#dfe3e6', DARK = '#2b2f34', PLATE = '#dfe3e6';
+const roundPoly = (p, r) => { const o = G.offset(G.offset([p], -r), r); return o.length ? o[0].map(q => q.map(Math.round)) : p; };
+/** influence d'une aile élargie : 1 autour de la roue, 0 au-delà */
+const flareAt = (v, x, y) => { if (!v.flare) return 0; let k = 0; for (const w of v.wheels) { const d = Math.hypot(x - w.x, Math.max(0, y - w.r)), a = w.ar; const t = Math.max(0, Math.min(1, (a + 210 - d) / 150)); k = Math.max(k, t * t * (3 - 2 * t)); } return v.flare * k; };
+/** contour d'une face d'après la section */
+function faceBody(v, front) {
+  const w = v.wheels[front ? 0 : 1], hw = v.W / 2 - (v.flare || 0), R = [], n = 60, y0 = Math.min(v.clear, ...v.sil.side.filter(p => front ? p[0] < w.x - w.ar : p[0] > w.x + w.ar).map(p => p[1]));
+  for (let i = 0; i <= n; i++) { const y = y0 + (v.H - y0) * i / n; R.push([Math.max(interp(v.sil.section, y) * hw + flareAt(v, w.x, y), 5), v.H - y]); }
+  return [[...R.map(p => [v.W / 2 + p[0], p[1]]), ...R.slice().reverse().map(p => [v.W / 2 - p[0], p[1]])].map(p => p.map(Math.round))];
+}
+/** vitres du dessus : celles de la 106, recalées sur les repères du véhicule */
+function topGlass(v) {
+  const m = VEHICLES.p106, X = [[0, 0], [m.ws[0], v.ws[0]], [m.ws[1], v.ws[1]], [m.door[1], v.door[1]], [m.rg[0], v.rg[0]], [m.rg[1], v.rg[1]], [m.L, v.L]], k = v.W / m.W;
+  return m.sil.glass.top.map(r => r.map(p => [Math.round(p[0] * k), Math.round(interp(X, p[1]))]));
+}
+function makeCar(d) {
+  const { L, H, W } = d, up = d.up, v = { name: d.name, L, H, W, smooth: 0, clear: d.clear, frontBot: d.low[d.low.length - 1][1], rearBot: d.low[0][1], top: up, plan: d.plan, belt: d.belt, hood: d.hood, ws: d.ws, rg: d.rg, door: d.door, glass: [], wheels: d.wheels.map(x => ({ x, r: d.r, ar: Math.round(d.r * 1.2), ay: 14 })) };
+  const side = p => p.map(q => [q[0], H - q[1]]), mir = rs => rs.map(r => r.map(p => [L - p[0], p[1]])), face = p => [p.map(q => [W / 2 + q[0], H - q[1]]), p.map(q => [W / 2 - q[0], H - q[1]])], box = (z0, y0, z1, y1, r = 8) => G.roundRect(W / 2 + z0, H - y1, z1 - z0, y1 - y0, r).map(p => p.map(Math.round));
+  const gl = d.glass.map(p => roundPoly(side(p), 22)), scr = (z0, y0, z1, y1) => [roundPoly([[W / 2 - z0, H - y0], [W / 2 - z0 + (z0 - z1) * .62, H - y0 - (y1 - y0) * .55], [W / 2 - z1, H - y1], [W / 2, H - y1 - 14], [W / 2 + z1, H - y1], [W / 2 + z0 - (z0 - z1) * .62, H - y0 - (y1 - y0) * .55], [W / 2 + z0, H - y0], [W / 2, H - y0 + 22]], 28)];
+  v.sil = { side: [...up, ...d.low], section: d.section, glass: { left: gl, right: mir(gl), front: scr(...d.fs), rear: scr(...d.rs) }, body: {}, det: {} };
+  v.sil.glass.top = topGlass(v); v.sil.body.front = faceBody(v, true); v.sil.body.rear = faceBody(v, false);
+  const L1 = [{ c: LAMP, r: [roundPoly(side(d.lampS), 14)] }, { c: RED, r: [roundPoly(side(d.tailS), 12)] }];
+  v.sil.det.left = L1; v.sil.det.right = L1.map(o => ({ c: o.c, r: mir(o.r) }));
+  v.sil.det.front = [{ c: LAMP, r: [...face(d.lampF).map(p => roundPoly(p, 14)), box(-260, d.plateF, 260, d.plateF + 108)] }, { c: DARK, r: d.grille.flatMap(b => [box(...b)]) }];
+  v.sil.det.rear = [{ c: RED, r: face(d.tailR).map(p => roundPoly(p, 14)) }, { c: PLATE, r: [box(-260, d.plateR, 260, d.plateR + 108)] }];
+  // lignes de capot, hayon, boucliers
+  const F = v.wheels[0], Bk = v.wheels[1], hl = [[95, H - up[4][1] + 120], [F.x - F.ar + 20, H - up[4][1] + 95]], rl = [[Bk.x + Bk.ar - 20, H - d.belt + 235], [L - 60, H - d.belt + 245]], sd = [hl, rl], z = W / 2, m2 = p => p.map(q => [W - q[0], q[1]]);
+  const hood = [[z, 118], [z - z * .55, 150], [z - z * .80, 240], [z - z * .86, d.ws[0] + 130]], gate = [[z - z * .50, H - d.rs[3] - 40], [z - z * .72, H - d.rs[1] + 20], [z - z * .68, H - d.plateR - 20], [z - z * .62, H - d.plateR + 60], [z, H - d.plateR + 62]], bump = [[20, H - up[4][1] + 118], [z * .5, H - up[4][1] + 150], [z, H - up[4][1] + 155]];
+  v.sil.lines = { left: sd, right: sd.map(l => l.map(p => [L - p[0], p[1]])), top: [hood, m2(hood)], front: [bump, m2(bump)], rear: [gate, m2(gate)] };
+  v.sil.det.top = []; v.mirror = d.mirror; return v;
+}
+/** version F2000 / kit : ailes élargies, caisse abaissée, bouclier plongeant, ouïes de capot, becquet, jantes blanches */
+function f2000(b, name, o = {}) {
+  const fl = o.flare ?? 75, dr = o.drop ?? 35, v = JSON.parse(JSON.stringify(b, (k, x) => k[0] === '_' ? undefined : x)), dn = p => [p[0], p[1] - dr];
+  Object.assign(v, { name, W: b.W + 2 * fl, H: b.H - dr, flare: fl, clear: b.clear - dr, belt: b.belt - dr, hood: b.hood - dr, frontBot: b.frontBot - dr, rearBot: b.rearBot - dr, wing: true, rim: 'white' }); if (v.mirror) v.mirror[1] -= dr;
+  v.top = b.top.map(dn); v.wheels.forEach(w => { w.r = o.r || 302; w.ar = Math.round(w.r * 1.16); w.ay = 16; });
+  const F = v.wheels[0].x - v.wheels[0].ar, Rr = v.wheels[1].x + v.wheels[1].ar; v.sil.side = b.sil.side.map(p => { const low = p[1] < b.clear + 130, q = dn(p); return low && p[0] < F ? [Math.round(p[0] * .75), Math.max(75, q[1] - 75)] : low && p[0] > Rr ? [p[0], Math.max(120, q[1] - 45)] : low ? [p[0], q[1] - 35] : q; }); v.clear -= 35;
+  v.sil.section = b.sil.section.map(p => [p[0] - dr, p[1]]);
+  const sh = rs => rs.map(r => r.map(p => [p[0] + fl, p[1]])); for (const k of ['top', 'front', 'rear']) { v.sil.glass[k] = sh(v.sil.glass[k]); (v.sil.det[k] || []).forEach(d => { d.r = sh(d.r); }); }
+  if (v.sil.lines) for (const k of ['top', 'front', 'rear']) v.sil.lines[k] = sh(v.sil.lines[k]);
+  v.sil.body.front = faceBody(v, true); v.sil.body.rear = faceBody(v, false);
+  const y = v.ws[0] * .52, W2 = v.W / 2; (v.sil.det.top = v.sil.det.top || []).push({ c: DARK, r: [-1, 1].map(s => roundPoly([[W2 + s * 130, y], [W2 + s * 400, y + 45], [W2 + s * 390, y + 110], [W2 + s * 130, y + 70]], 12)) });
+  return v;
+}
+
+(() => {
+  // feux arrière de la 106 (absents de l'extraction)
+  const p = VEHICLES.p106, t = [[43, 562], [235, 572], [312, 625], [332, 700], [43, 700]], s = [[3465, 578], [3605, 566], [3638, 600], [3641, 700], [3465, 700]];
+  p.sil.det.rear.push({ c: RED, r: [t, t.map(q => [p.W - q[0], q[1]])] }); p.sil.det.left.push({ c: RED, r: [s] }); p.sil.det.right.push({ c: RED, r: [s.map(q => [p.L - q[0], q[1]])] }); p.name = 'Peugeot 106 S16';
+
+  const saxo = makeCar({
+    name: 'Citroën Saxo VTS', L: 3737, H: 1367, W: 1600, clear: 235, belt: 865, hood: 850, r: 287, wheels: [767, 3152], ws: [985, 1660], rg: [3160, 3570], door: [1190, 2270, 2960], mirror: [1400, 965],
+    up: [[0, 505], [8, 590], [38, 655], [110, 715], [300, 785], [560, 848], [850, 895], [985, 915], [1180, 1035], [1400, 1172], [1590, 1285], [1690, 1330], [1850, 1354], [2200, 1367], [2550, 1363], [2900, 1338], [3120, 1302], [3210, 1268], [3330, 1150], [3460, 1015], [3550, 920], [3605, 878], [3650, 805], [3668, 700], [3672, 645], [3718, 622], [3737, 560]],
+    low: [[3737, 430], [3700, 310], [3560, 270], [2760, 235], [1180, 235], [330, 212], [130, 222], [58, 250], [14, 330], [0, 410]],
+    plan: [[0, 250], [15, 420], [45, 545], [95, 640], [170, 710], [300, 760], [560, 790], [900, 800], [2700, 800], [3200, 785], [3480, 755], [3600, 710], [3670, 640], [3715, 530], [3737, 380]],
+    section: [[235, .955], [320, .985], [420, 1], [640, .997], [860, .962], [930, .935], [1080, .855], [1220, .77], [1300, .70], [1335, .63], [1352, .5], [1367, .1]],
+    glass: [[[1345, 912], [1480, 1040], [1700, 1215], [1790, 1262], [1900, 1282], [2205, 1294], [2228, 922]], [[2322, 925], [2300, 1292], [2720, 1278], [2900, 1240], [3035, 1140], [3100, 1035], [3085, 985], [2990, 945]]],
+    fs: [650, 925, 500, 1300], rs: [610, 935, 495, 1262],
+    lampS: [[30, 628], [48, 690], [175, 742], [270, 752], [235, 668], [130, 625]], tailS: [[3560, 690], [3556, 890], [3600, 868], [3646, 795], [3664, 690]],
+    lampF: [[330, 642], [370, 694], [540, 735], [690, 742], [748, 700], [735, 640], [620, 618], [430, 618]], tailR: [[545, 700], [560, 868], [700, 878], [735, 800], [758, 690]],
+    grille: [[-300, 636, 300, 676, 14], [-520, 292, 520, 410, 26], [-705, 330, -585, 400, 24], [585, 330, 705, 400, 24]], plateF: 468, plateR: 560
+  });
+  const clio = makeCar({
+    name: 'Renault Clio 2 RS', L: 3812, H: 1417, W: 1660, clear: 228, belt: 920, hood: 905, r: 298, wheels: [742, 3215], ws: [955, 1650], rg: [3225, 3590], door: [1180, 2255, 3010], mirror: [1385, 1020],
+    up: [[0, 490], [6, 580], [35, 655], [95, 718], [240, 798], [470, 878], [720, 935], [955, 978], [1150, 1088], [1350, 1208], [1530, 1306], [1660, 1360], [1800, 1391], [2050, 1411], [2300, 1417], [2600, 1409], [2900, 1384], [3130, 1347], [3250, 1312], [3350, 1220], [3460, 1096], [3550, 995], [3612, 945], [3690, 902], [3738, 838], [3756, 740], [3760, 655], [3798, 628], [3812, 560]],
+    low: [[3812, 415], [3772, 290], [3640, 252], [2830, 228], [1150, 228], [350, 200], [120, 206], [48, 240], [10, 330], [0, 400]],
+    plan: [[0, 230], [14, 410], [45, 550], [100, 660], [190, 738], [340, 790], [600, 820], [950, 830], [2750, 830], [3250, 815], [3520, 785], [3660, 735], [3740, 655], [3790, 530], [3812, 370]],
+    section: [[228, .95], [320, .985], [440, 1], [680, .997], [900, .966], [980, .94], [1120, .868], [1260, .785], [1345, .70], [1385, .62], [1404, .48], [1417, .1]],
+    glass: [[[1330, 962], [1490, 1100], [1690, 1250], [1790, 1306], [1900, 1330], [2190, 1344], [2212, 972]], [[2305, 975], [2285, 1343], [2740, 1328], [2940, 1286], [3080, 1185], [3150, 1085], [3135, 1032], [3020, 990]]],
+    fs: [680, 985, 520, 1348], rs: [625, 990, 505, 1312],
+    lampS: [[34, 640], [62, 700], [230, 795], [335, 822], [300, 730], [150, 640]], tailS: [[3570, 770], [3590, 975], [3645, 935], [3692, 890], [3734, 832], [3748, 752]],
+    lampF: [[300, 640], [335, 695], [510, 772], [690, 815], [772, 790], [772, 705], [690, 648], [480, 615]], tailR: [[610, 770], [628, 900], [690, 985], [745, 960], [785, 860], [792, 755]],
+    grille: [[-255, 640, -62, 688, 18], [62, 640, 255, 688, 18], [-450, 285, 450, 425, 40], [-735, 300, -560, 400, 26], [560, 300, 735, 400, 26]], plateF: 480, plateR: 560
+  });
+  const old = Object.assign({}, VEHICLES); for (const k in VEHICLES) delete VEHICLES[k];
+  Object.assign(VEHICLES, { p106: old.p106 }); // topGlass s'appuie dessus
+  Object.assign(VEHICLES, { p106f: f2000(p, 'Peugeot 106 F2000 (kit large)'), saxo, saxof: f2000(saxo, 'Citroën Saxo F2000 (kit large)'), clio, cliof: f2000(clio, 'Renault Clio 2 RS F2000 (kit large)', { r: 312 }) });
+  for (const k in old) if (k !== 'p106') VEHICLES[k] = old[k];
+})();
 
 /* ---- gens.js ---- */
 /* ===== gens.js : générateurs de motifs vectoriels (multi-couleurs) ===== */
@@ -9439,7 +9528,7 @@ function cRings(o) { // anneaux affichés / exportés (avec ajustement carrosser
   const view = viewAt(bb.cx, bb.cy, 0) || viewAt(bb.cx, bb.cy, 300);
   if (!view) return w;
   const k = o._wk + o.clip + S.veh + view;
-  if (o._ck !== k) { o._cr = G.inter(w, clipFor(view, o.clip === 'body' ? 'body' : 'noglass')); o._ck = k; o._p = null; }
+  if (o._ck !== k) { o._cr = G.inter(w, clipFor(view, o.clip === 'body' ? 'body' : 'noglass')); if (o.gid && o.gid.startsWith('dk')) o._cr = o._cr.filter(r => Math.abs(G.area([r])) > 300); /* miettes inutilisables à la pose */ o._ck = k; o._p = null; }
   return o._cr;
 }
 function path2d(rings) {
@@ -9503,7 +9592,7 @@ function drawOver(ctx, view, alpha, tex) {
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.stroke();
   // lignes de portes
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4;
-  for (const l of g.lines) { ctx.beginPath(); ctx.moveTo(l[0][0], l[0][1]); ctx.lineTo(l[1][0], l[1][1]); ctx.stroke(); }
+  for (const l of g.lines) { ctx.beginPath(); l.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
   if (!tex && (view === 'left' || view === 'right')) for (const w of g.wheels) {
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r, 0, 7); ctx.fillStyle = '#16181b'; ctx.fill();
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r * 0.62, 0, 7); ctx.fillStyle = '#9aa0a6'; ctx.fill();
@@ -9831,337 +9920,226 @@ function toast(msg, ms = 3500) { const t = $('#toast'); t.textContent = msg; t.c
 
 /* ---------- nouveau projet ---------- */
 function newProject(veh, palette) {
-  S.name = 'Ma déco rallye'; S.veh = veh || S.veh; S.objs = []; S.layers = []; S.bgs = []; S.sel = new Set(); _layK = null;
+  S.name = 'Ma déco rallye'; S.veh = veh || S.veh; S.objs = []; S.layers = []; S.bgs = []; S.sel = new Set(); S.paint = '#ffffff'; S.autoPaint = null; _layK = null;
   for (const k in _clipCache) delete _clipCache[k];
   (palette || [['Noir', '#111111'], ['Blanc', '#ffffff'], ['Rouge', '#d71920']]).forEach(p => addLayer(p[0], p[1]));
   H.stack = []; H.idx = -1;
 }
 
-/* ---- styles.js ---- */
-/* ===== styles.js : propositions de décos complètes ("décide comme un designer") ===== */
+/* ---- livery.js ---- */
+/* ===== livery.js : décos composées sur la carrosserie « dépliée » =====
+ * Coordonnées dépliées (u, s) : u = distance depuis l'avant, s = hauteur sur le flanc puis, au-delà de l'arête
+ * de caisse, distance vers l'axe du capot / toit. Une diagonale tracée ici passe donc du flanc au capot et au toit sans rupture.
+ * Couleurs : 0 = principale, 1 = secondaire, 2 = claire. Aplats uniquement.
+ */
 'use strict';
-const STYLES = {
-  griffures: {
-    name: 'Griffures Rallye', blurb: 'Bloc rouge déchiré par des lames noires – agressif, très « rallye »',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
+const PALETTES = {
+  std: ['Couleurs du style', null],
+  rnb: ['Rouge / noir / blanc', ['#d71920', '#111111', '#ffffff']], bjb: ['Bleu roi / jaune / blanc', ['#1b4fa3', '#ffd400', '#ffffff']], onb: ['Orange / anthracite / blanc', ['#f47b20', '#2b2f34', '#ffffff']],
+  lnb: ['Lime / noir / blanc', ['#a5d600', '#111111', '#ffffff']], bcb: ['Bleu nuit / turquoise / blanc', ['#10264f', '#00b7c3', '#ffffff']], jnb: ['Jaune / noir / blanc', ['#ffd400', '#111111', '#ffffff']],
+  brb: ['Bleu roi / rouge / blanc', ['#1b4fa3', '#d71920', '#ffffff']], vob: ['Violet / orange / blanc', ['#5b2a86', '#f47b20', '#ffffff']], voj: ['Vert forêt / jaune / blanc', ['#1f6b3a', '#ffd400', '#ffffff']],
+  nuit: ['Caisse bleu nuit : lime / turquoise / blanc', ['#a5d600', '#00b7c3', '#ffffff'], '#10264f'], noire: ['Caisse noire : rouge / gris / blanc', ['#d71920', '#8a9099', '#ffffff'], '#17181a'], jaune: ['Caisse jaune : noir / rouge / blanc', ['#111111', '#d71920', '#ffffff'], '#ffd400']
+};
+const COLOR_NAME = { '#d71920': 'Rouge', '#111111': 'Noir', '#ffffff': 'Blanc', '#1b4fa3': 'Bleu roi', '#ffd400': 'Jaune', '#f47b20': 'Orange', '#2b2f34': 'Anthracite', '#a5d600': 'Vert lime', '#10264f': 'Bleu nuit', '#00b7c3': 'Turquoise', '#5b2a86': 'Violet', '#1f6b3a': 'Vert forêt', '#8a9099': 'Gris' };
+
+/* ---------- briques de dessin ---------- */
+const LV = {
+  /** bande oblique : passe par (u, 0), largeur w, avance de k mm par mm de hauteur */
+  slash: (u, w, k, S = 5600) => [[u, -200], [u + w, -200], [u + w + (S + 200) * k, S], [u + (S + 200) * k, S]].map(p => [p[0] - 200 * k, p[1]]),
+  bez(p0, p1, p2, p3, n = 36) { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, a = 1 - t; o.push([a * a * a * p0[0] + 3 * a * a * t * p1[0] + 3 * a * t * t * p2[0] + t * t * t * p3[0], a * a * a * p0[1] + 3 * a * a * t * p1[1] + 3 * a * t * t * p2[1] + t * t * t * p3[1]]); } return o; },
+  /** lame : épaisseur w(t) autour d'une courbe */
+  blade: (pts, w, pw = 1) => ribbon(pts, t => Math.max(2, w * Math.pow(Math.min(1, t * 1.02), pw))),
+  claw: (pts, w) => ribbon(pts, t => Math.max(2, w * Math.pow(Math.sin(Math.PI * Math.min(1, .03 + t * .97)), .8) * (.35 + .65 * t) * 1.5)),
+  /** bande d'épaisseur constante à angles vifs */
+  band(pts, w) {
+    const N = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = (q, r) => { const x = r[0] - q[0], y = r[1] - q[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, d1 = i ? d(a, p) : d(p, b), d2 = i < pts.length - 1 ? d(p, b) : d1, n1 = [-d1[1], d1[0]], m = [n1[0] - d2[1], n1[1] + d2[0]], q = (m[0] * n1[0] + m[1] * n1[1]) || 1; return [m[0] / q, m[1] / q]; });
+    return [...pts.map((p, i) => [p[0] + N[i][0] * w / 2, p[1] + N[i][1] * w / 2]), ...pts.map((p, i) => [p[0] - N[i][0] * w / 2, p[1] - N[i][1] * w / 2]).reverse()];
+  },
+  shift: (pts, d) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; o.push([pts[i][0] - y / l * d, pts[i][1] + x / l * d]); } return o; },
+  dense(r, st = 45) { const o = []; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], n = Math.min(120, Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / st))); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; },
+  slim: rs => rs.map(r => { const s = G.dp(r.concat([r[0]]), .8); s.pop(); return s; }).filter(r => r.length > 2)
+};
+const ccw = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a < 0 ? r.slice().reverse() : r; };
+
+/** prépare les fonctions de dépliage pour le véhicule courant */
+function unwrap(v, R, push) {
+  const { L, H, W } = v, sec = sectionTab(v), box = v.id === 'truck', yS = x => topY(v, Math.max(0, Math.min(L, x))), hp = x => halfWidth(v, Math.max(0, Math.min(L, x)));
+  const zE = x => box ? hp(x) : Math.max(120, interp(sec, yS(x) - 45) * hp(x)), uF = Math.min(110, L * .03), uR = Math.min(v.rg[1], L * .965);
+  const uni = polys => G.union(polys.map(r => ccw(r)));
+  const half2 = (rs, f) => uni([...rs.map(r => r.map(p => f(p, 1))), ...rs.map(r => r.map(p => f(p, -1)))]);
+  const add = (view, rs, tier, name) => { rs = LV.slim(rs).filter(r => Math.abs(G.area([r])) > 350); if (rs.length) push(view, G.xf(rs, [1, 0, 0, 1, R[view].x, R[view].y]), tier, name); };
+  // zone « dessus » exprimée en (u,s)
+  const xs = []; for (let x = 0; x <= L; x += 45) xs.push(x); xs.push(L);
+  const topReg = [[...xs.map(x => [x, yS(x) - (hp(x) - zE(x)) - 90]), ...xs.slice().reverse().map(x => [x, yS(x) + zE(x) + 1])]];
+  const pts = polys => polys.map(r => LV.dense(ccw(r)));
+  const c = {
+    yS, zE,
+    /** formes dépliées. o.end : 'flow' (le capot descend sur la face), 'wrap' (le flanc tourne sur la face), 'none' */
+    w(polys, tier, o = {}) {
+      const P = uni(polys), nm = o.name || 'Déco';
+      if (o.side !== false) { const body = G.inter(P, [G.rect(-5, 0, L + 10, H + 20)]); for (const sd of ['left', 'right']) { if (o.only && o.only !== sd) continue; add(sd, body.map(r => ccw(r.map(p => [sd === 'left' ? p[0] : L - p[0], H - p[1]]))), tier, nm); } }
+      if (o.top !== false) add('top', half2(G.inter(pts(P), topReg), (p, k) => [W / 2 + k * Math.max(0, zE(p[0]) - (p[1] - yS(p[0]))), p[0]]), tier, nm);
+      const e = o.end || 'flow'; if (e === 'none') return;
+      const ends = [['front', uF, -1], ['rear', uR, 1]];
+      for (const [vw, u0, dir] of ends) {
+        if (o.ends && !o.ends.includes(vw)) continue; const y0 = yS(u0);
+        if (e === 'wrap') { const reg = dir < 0 ? G.rect(-W / 2, 0, W / 2 + 1, H) : G.rect(L - 1, 0, W / 2 + 1, H); add(vw, half2(G.inter(P, [reg]), (p, k) => [W / 2 + k * (W / 2 - Math.abs(dir < 0 ? p[0] : p[0] - L)), H - p[1]]), tier, nm); }
+        else { const z0 = W / 2, reg = dir < 0 ? G.rect(-H, y0 - 60, H + u0 + 60, z0 + 60) : G.rect(u0 - 60, y0 - 60, H + 60, z0 + 60); add(vw, half2(G.inter(P, [reg]), (p, k) => [W / 2 + k * Math.max(0, z0 - (p[1] - y0)), H - (y0 - Math.abs(p[0] - u0) * Math.sign((p[0] - u0) * dir || 1))]), tier, nm); }
+      }
+    },
+    /** formes (u, z) sur capot / toit / hayon, z = 0 sur l'axe ; non symétrisées */
+    t(polys, tier, o = {}) {
+      if (v.ws[0] < 350 && o.ends && !o.ends.includes('rear')) return; const P = uni(polys), nm = o.name || 'Déco dessus'; add('top', G.inter(P, [G.rect(0, -W / 2, L, W)]).map(r => ccw(r.map(p => [W / 2 + p[1], p[0]]))), tier, nm); if (o.end === 'none') return;
+      for (const [vw, u0, dir] of [['front', uF, -1], ['rear', uR, 1]]) { if (o.ends && !o.ends.includes(vw)) continue; const y0 = yS(u0), reg = dir < 0 ? G.rect(-H, -W / 2, H + u0 + 30, W) : G.rect(u0 - 30, -W / 2, H, W); add(vw, G.inter(P, [reg]).map(r => ccw(r.map(p => [W / 2 + (vw === 'front' ? -p[1] : p[1]), H - (y0 - (p[0] - u0) * dir)]))), tier, nm); }
+    },
+    /** formes propres à une face : (z, hauteur), symétrisées */
+    e(view, polys, tier, name) { add(view, half2(uni(polys), (p, k) => [W / 2 + k * p[0], H - p[1]]), tier, name || 'Déco face'); }
+  };
+  return c;
+}
+
+/* ---------- les styles ---------- */
+const NOIR = ['Noir', '#111111'], BLANC = ['Blanc', '#ffffff'], ROUGE = ['Rouge', '#d71920'], BLEU = ['Bleu roi', '#1b4fa3'], JAUNE = ['Jaune', '#ffd400'], ORANGE = ['Orange', '#f47b20'], LIME = ['Vert lime', '#a5d600'], TURQ = ['Turquoise', '#00b7c3'], NUIT = ['Bleu nuit', '#10264f'], ANTH = ['Anthracite', '#2b2f34'];
+const LIVERIES = {
+  diagonale: {
+    name: 'Diagonale WRC', blurb: 'Nez en grand aplat, faisceau de diagonales qui passe par-dessus le toit, arrière sombre.', pal: [ROUGE, NOIR, BLANC], light: 2, dark: 1, panel: true,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .26, H * .2, L * .74, H * .66, 'griffures', { angle: -14, count: 15, jag: 45 }, [0, 1, 2], { seed: 11 });
-      c.side(0, H * .38, L * .3, H * .42, 'griffures', { angle: 16, count: 9, jag: 55 }, [1, 0, 2], { seed: 12, flip: true });
-      c.topPart(0, 'griffures', { angle: -10, count: 12, jag: 50 }, [0, 1, 2], 'hood', 13);
-      c.topPart(1, 'griffures', { angle: 10, count: 10, jag: 50 }, [1, 0, 2], 'roof', 14);
-      c.topPart(2, 'griffures', { angle: -12, count: 10, jag: 50 }, [0, 1, 2], 'trunk', 15);
-      c.end('front', W * .94, H * .26, 'griffures', { angle: 8, count: 8, jag: 50 }, [0, 1, 2], 16);
-      c.end('rear', W * .94, H * .26, 'griffures', { angle: -8, count: 8, jag: 50 }, [0, 1, 2], 17);
+      const k = .5, a = c.D0 + (c.D1 - c.D0) * .16, U = 5600;
+      c.w([[[-1500, -200], [a, -200], [a + (U + 200) * k, U], [-1500, U]]], 0);
+      c.w([LV.slash(a + 300, 95, k), LV.slash(a + 470, 45, k)], 0);
+      const b = c.D1 + 60; c.w([[[b, -200], [c.L + 2600, -200], [c.L + 2600, U], [b + (U + 200) * k, U]]], 1);
+      c.w([LV.slash(b + 190, 60, k), LV.slash(b + 310, 28, k)], 2); c.w([LV.slash(b + 520, 120, k)], 0);
     }
   },
-  splash: {
-    name: 'Boue & Splash', blurb: 'Éclaboussures orange + traces de pneus – esprit terre / gravel',
-    pal: [['Orange', '#f47b20'], ['Blanc', '#ffffff'], ['Anthracite', '#3b3f45']], light: 1, dark: 2,
+  lames: {
+    name: 'Lames', blurb: 'Longues lames effilées qui naissent au phare et s\'ouvrent sur l\'aile arrière. Tendu et rapide.', pal: [ROUGE, NOIR, BLANC], light: 2, dark: 1,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .42, H * .28, L * .56, H * .22, 'pneus', { pitch: 48, band: 2 }, [1], { seed: 21, rot: -22 });
-      c.side(L * .55, H * .35, H * .95, H * .95, 'splash', { spikes: 16, drops: 36 }, [0, 1], { seed: 22 });
-      c.side(0, H * .38, H * .8, H * .8, 'splash', { spikes: 12, drops: 30 }, [0, 1], { seed: 23, flip: true });
-      c.topPart(0, 'splash', { spikes: 14, drops: 30 }, [0, 1], 'hood', 24);
-      c.topPart(1, 'pneus', { pitch: 55, band: 1 }, [1], 'roof', 25, { rot: -90, scaleH: .35 });
-      c.topPart(2, 'splash', { spikes: 14, drops: 30 }, [0, 1], 'trunk', 26);
-      c.end('front', W * .96, H * .3, 'splash', { spikes: 12, drops: 28 }, [0, 1], 27);
-      c.end('rear', W * .96, H * .3, 'splash', { spikes: 12, drops: 28 }, [0, 1], 28);
+      const { L, F, sill, belt } = c, m = belt - sill, e = L + 260;
+      const mid = LV.bez([F - 420, sill + m * .74], [c.D0 + 300, sill + m * .62], [c.D1 + 100, sill + m * .18], [e, belt + 110], 60);
+      c.w([LV.blade(mid, m * .95, 1.25)], 0, { end: 'wrap', ends: ['rear'] });
+      c.w([LV.blade(LV.shift(mid, -m * .30).slice(8), m * .30, 1.5)], 1, { end: 'wrap', ends: ['rear'] });
+      c.w([LV.blade(LV.shift(mid, m * .40).slice(16), m * .11, 1.2)], 1, { end: 'wrap', ends: ['rear'] });
+      c.w([LV.blade(LV.shift(mid, m * .04).slice(20), m * .10, 1.3)], 2, { end: 'wrap', ends: ['rear'] });
+      const h = c.ws0 + 120, z = c.W / 2; for (const s of [1, -1]) {
+        c.t([LV.blade(LV.bez([h, s * z * .10], [h * .7, s * z * .14], [h * .35, s * z * .30], [-500, s * z * .62]), z * .52, 1.1)], 0, { ends: ['front'] });
+        c.t([LV.blade(LV.bez([h, s * z * .40], [h * .7, s * z * .44], [h * .35, s * z * .56], [-300, s * z * .98]), z * .16, 1.1)], 1, { end: 'none' });
+        c.t([LV.blade(LV.bez([c.ws1 - 60, s * z * .10], [c.ws1 + 500, s * z * .13], [c.rg0 - 400, s * z * .2], [c.rg0 + 120, s * z * .34]), z * .42, 1.1)], 0, { end: 'none' });
+      }
     }
   },
-  facettes: {
-    name: 'Facettes Géométriques', blurb: 'Éclats low-poly anthracite / cyan – look « showcar »',
-    pal: [['Anthracite', '#3b3f45'], ['Cyan', '#00b7c3'], ['Blanc', '#ffffff']], light: 2, dark: 0,
+  chevrons: {
+    name: 'Chevrons', blurb: 'Grands chevrons pointés vers l\'avant, dégressifs, qui se referment en V sur le capot et le toit.', pal: [BLEU, JAUNE, BLANC], light: 2, dark: 0, panel: true,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .06, H * .18, L * .94, H * .76, 'facettes', { cell: H * .22, fade: 0 }, [0, 1, 2], { seed: 41, flip: true });
-      c.topPart(0, 'facettes', { cell: 170, fade: 0 }, [0, 1, 2], 'hood', 42, { flip: true });
-      c.topPart(1, 'facettes', { cell: 170, fade: 0 }, [0, 1, 2], 'roof', 43);
-      c.topPart(2, 'facettes', { cell: 170, fade: 0 }, [0, 1, 2], 'trunk', 44);
-      c.end('front', W * .98, H * .3, 'facettes', { cell: 120, fade: 0 }, [0, 1, 2], 45);
-      c.end('rear', W * .98, H * .3, 'facettes', { cell: 120, fade: 0 }, [0, 1, 2], 46);
+      const s0 = c.sill + (c.belt - c.sill) * .52, k = .85, V = (u, w) => { const f = 2600; return [[u, s0], [u + f * k, s0 + f], [u + w + f * k, s0 + f], [u + w, s0], [u + w + 900 * k, s0 - 900], [u + 900 * k, s0 - 900]]; };
+      let u = -c.L * .30; const seq = [[620, 0, 60], [110, 1, 60], [430, 0, 55]]; for (const [w, t, g] of seq) { c.w([V(u, w)], t, { top: false, end: 'none' }); u += w + g; }
+      const z = c.W / 2, CV = (a, w) => [[a, 0], [a + z * .75, z], [a + w + z * .75, z], [a + w, 0], [a + w + z * .75, -z], [a + z * .75, -z]]; u = -900; for (const [w, t, g] of [[800, 0, 45], [70, 1, 45], [150, 0, 60], [70, 0, 0]]) { c.t([CV(u, w)], t, { ends: ['front'] }); u += w + g; }
+      u = c.D1 - 40; for (const [w, t, g] of [[70, 0, 80], [120, 0, 80], [190, 0, 60], [90, 1, 60], [2600, 0, 0]]) { c.w([V(u, w)], t); u += w + g; }
     }
   },
-  racing: {
-    name: 'Racing Stripes + Swoosh', blurb: 'Bandes centrales + traînées latérales bleu/rouge – classique pro',
-    pal: [['Blanc', '#ffffff'], ['Bleu roi', '#1b4fa3'], ['Rouge', '#d71920']], light: 0, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .12, H * .42, L * .88, H * .5, 'swoosh', { curve: 60, thick: 46 }, [1, 2, 0], { seed: 51, flip: false });
-      c.side(L * .55, H * .22, L * .42, H * .5, 'chevrons', { n: 4, thick: 16 }, [2], { seed: 52, flip: true });
-      c.stripes(W, L, [1, 2, 0]);
-      c.end('front', W * .9, H * .12, 'vitesse', { n: 5 }, [1, 2], 53);
-      c.end('rear', W * .9, H * .12, 'vitesse', { n: 5 }, [1, 2], 54);
+  fracture: {
+    name: 'Fracture', blurb: 'Maillage d\'éclats triangulaires, serré à l\'arrière et qui se disperse vers le nez. Joints nets de 14 mm.', pal: [ORANGE, ANTH, BLANC], light: 2, dark: 1,
+    fn(c, rnd) {
+      const cs = Math.max(250, c.L * .078), nx = Math.ceil((c.L + 1500) / cs) + 1, ny = Math.ceil(2300 / cs) + 1, P = [];
+      for (let j = 0; j <= ny; j++) { P[j] = []; for (let i = 0; i <= nx; i++) P[j][i] = [-750 + (i + (j & 1) * .5) * cs + (rnd() - .5) * cs * .62, -80 + j * cs * .82 + (rnd() - .5) * cs * .5]; }
+      const T = [[], [], []]; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) for (const t of (j & 1) ? [[P[j][i], P[j][i + 1], P[j + 1][i + 1]], [P[j][i], P[j + 1][i + 1], P[j + 1][i]]] : [[P[j][i], P[j][i + 1], P[j + 1][i]], [P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]]]) {
+        const u = (t[0][0] + t[1][0] + t[2][0]) / 3, s = (t[0][1] + t[1][1] + t[2][1]) / 3, d = (u - (s - 500) * .45) / c.L, q = rnd(); let tier = -1, g = 7;
+        if (d > .62) tier = q < .62 ? 0 : 1; else if (d > .40) { tier = q < .50 ? 0 : q < .80 ? 1 : -1; g = 9; } else if (d > .20) { tier = q < .22 ? 0 : q < .34 ? 1 : -1; g = 26; } else if (u < 380) tier = q < .5 ? 0 : q < .72 ? 1 : -1;
+        if (tier < 0) continue; T[tier].push(...G.offset([ccw(t)], -g, 'miter'));
+      }
+      c.w(T[0], 0); c.w(T[1], 1);
     }
   },
-  rafale: {
-    name: 'Rafale WRC', blurb: 'Bandes obliques franches rouge/noir qui plongent vers l\'avant – look Toyota / Hyundai, aplats nets',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .08, H * .12, L * .84, H * .8, 'rafale', { n: 8, angle: 36, gap: 28 }, [0, 1], { seed: 71, flip: true });
-      c.side(0, H * .45, L * .22, H * .45, 'rafale', { n: 3, angle: 48, gap: 40 }, [1, 0], { seed: 72 });
-      c.topPart(0, 'rafale', { n: 5, angle: 40, gap: 34 }, [0, 1], 'hood', 73);
-      c.topPart(1, 'rafale', { n: 4, angle: 40, gap: 40 }, [1, 0], 'roof', 74);
-      c.topPart(2, 'rafale', { n: 5, angle: 40, gap: 34 }, [0, 1], 'trunk', 75, { flip: true });
-      c.end('front', W * .94, H * .24, 'rafale', { n: 6, angle: 40, gap: 30 }, [0, 1], 76);
-      c.end('rear', W * .94, H * .24, 'rafale', { n: 6, angle: 40, gap: 30 }, [0, 1], 77);
+  vitesse: {
+    name: 'Vitesse', blurb: 'Rangées de traits biseautés : plein à l\'arrière, traits détachés vers l\'avant. Très lisible en mouvement.', pal: [TURQ, NUIT, BLANC], light: 2, dark: 1,
+    fn(c, rnd) {
+      const rh = 78, g = 16, k = .75, off = [0, 260, 90, 420, 180, 330, 40, 500, 230, 380], A = [], B = [];
+      const par = (u0, u1, s) => [[u0, s], [u1, s], [u1 + rh * k, s + rh], [u0 + rh * k, s + rh]];
+      for (let r = 0, s = c.sill - 160; s < 2300; r++, s += rh + g) {
+        const o = off[(r * 3 + 1) % 10] * c.L / 3700, u0 = c.D1 - 260 + o + (s - 500) * .42, T = r % 4 === 1 ? B : A; T.push(par(u0, c.L + 2500, s)); const l1 = 300 - o * .25, l2 = 130; T.push(par(u0 - 50 - l1, u0 - 50, s)); if (r % 2) (r % 4 === 1 ? A : B).push(par(u0 - 100 - l1 - l2, u0 - 100 - l1, s));
+        if (s > c.yS(400) - 80) { const f = 520 - o * .7; T.push(par(-1500, f, s)); T.push(par(f + 50, f + 50 + 170, s)); }
+      }
+      c.w(A, 0, { end: 'wrap' }); c.w(B, 1, { end: 'wrap' });
     }
   },
-  eclats: {
-    name: 'Éclats Lime', blurb: 'Grandes lames angulaires imbriquées vert lime / noir – showcar agressif, 100 % aplats',
-    pal: [['Vert lime', '#a5d600'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
+  heritage: {
+    name: 'Héritage', blurb: 'Trois bandes accolées qui filent au bas de caisse et remontent sur le montant arrière. Intemporel.', pal: [BLEU, ROUGE, ['Bleu ciel', '#56a8dc'], BLANC], light: 3, dark: 0,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .04, H * .15, L * .92, H * .78, 'eclats', { n: 10, angle: -16, size: 60 }, [0, 1, 2], { seed: 81, flip: true });
-      c.topPart(0, 'eclats', { n: 6, angle: -10, size: 70 }, [0, 1, 2], 'hood', 82);
-      c.topPart(1, 'eclats', { n: 5, angle: 12, size: 70 }, [1, 0, 2], 'roof', 83);
-      c.topPart(2, 'eclats', { n: 6, angle: -10, size: 70 }, [0, 1, 2], 'trunk', 84);
-      c.end('front', W * .96, H * .26, 'eclats', { n: 6, angle: 8, size: 60 }, [0, 1, 2], 85);
-      c.end('rear', W * .96, H * .26, 'eclats', { n: 6, angle: -8, size: 60 }, [0, 1, 2], 86);
+      const w = Math.max(70, (c.belt - c.sill) * .125), y0 = c.sill + w * 1.9, up = c.belt - w * 1.1, k0 = c.D1 + 40, pl = d => [[-1200, y0 + d], [k0 - d * .42, y0 + d], [k0 + (up - y0) * 1.0 - d * .42, up + d], [c.L + 1500, up + d]];
+      [0, 1, 2].forEach(i => c.w([LV.band(pl((1 - i) * (w + 7)), w)], i, { end: 'wrap' }));
+      const z = c.W / 2, a = z * .17; [0, 1, 2].forEach(i => c.t([1].map(() => G.rect(-1500, -z * .62 + i * (a + 7), c.L + 3000, a)), i));
     }
   },
-  topo: {
-    name: 'Topo Gravel', blurb: 'Courbes de niveau vert forêt / noir – esprit rallye nature, traits épais',
-    pal: [['Vert forêt', '#1f6b3a'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
+  duo: {
+    name: 'Deux tons', blurb: 'Partie basse colorée dont la ligne plonge du capot puis enveloppe tout l\'arrière. Double filet.', pal: [BLEU, JAUNE, BLANC], light: 2, dark: 0,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .06, H * .14, L * .88, H * .8, 'topo', { lines: 8, width: 14, blobs: 3 }, [0, 1], { seed: 91 });
-      c.topPart(0, 'topo', { lines: 6, width: 14, blobs: 2 }, [0, 1], 'hood', 92);
-      c.topPart(1, 'topo', { lines: 5, width: 14, blobs: 2 }, [1, 0], 'roof', 93);
-      c.topPart(2, 'topo', { lines: 6, width: 14, blobs: 2 }, [0, 1], 'trunk', 94);
-      c.end('front', W * .96, H * .28, 'topo', { lines: 5, width: 12, blobs: 2 }, [0, 1], 95);
-      c.end('rear', W * .96, H * .28, 'topo', { lines: 5, width: 12, blobs: 2 }, [0, 1], 96);
+      const m = c.belt - c.sill, ln = [[-1300, c.sill + m * .62], ...LV.bez([0, c.sill + m * .62], [c.D0 + 200, c.sill + m * .70], [c.D1 - 300, c.sill + m * .12], [c.D1 + 350, c.sill + m * .62], 40), ...LV.bez([c.D1 + 350, c.sill + m * .62], [c.D1 + 680, c.sill + m * .95], [c.D2 - 200, c.H * .9], [c.D2 + 150, 2700], 40).slice(1)];
+      c.w([[...ln, [c.L + 2600, 2700], [c.L + 2600, -300], [-1300, -300]]], 0, { end: 'wrap' });
+      c.w([ribbon(LV.shift(ln, 52), () => 46)], 1, { end: 'wrap' }); c.w([ribbon(LV.shift(ln, 104), () => 20)], 0, { end: 'wrap' });
+      const z = c.W / 2; for (const s of [1, -1]) { c.t([[[-600, s * z * .12], [-600, s * z * .42], [c.ws0 + 200, s * z * .30], [c.ws0 + 200, s * z * .12]]], 0, { ends: ['front'] }); c.t([[[-600, s * z * .47], [-600, s * z * .53], [c.ws0 + 200, s * z * .38], [c.ws0 + 200, s * z * .34]]], 1, { ends: ['front'] }); }
     }
   },
-  hex: {
-    name: 'Alvéoles Hybrid', blurb: 'Nid d\'abeille cyan / bleu nuit sur l\'arrière du flanc – techno, sans dégradé',
-    pal: [['Cyan', '#00b7c3'], ['Bleu nuit', '#10264f'], ['Blanc', '#ffffff']], light: 2, dark: 1,
+  griffes: {
+    name: 'Griffes', blurb: 'Quatre griffures franches sur l\'aile arrière, trois en travers du capot. Effet maximal, peu de vinyle.', pal: [LIME, NOIR, BLANC], light: 2, dark: 1,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .02, H * .16, L * .96, H * .78, 'hex', { cell: Math.round(H * .075), fill: 22 }, [0, 1], { seed: 101, flip: true });
-      c.side(L * .5, H * .5, L * .5, H * .4, 'rafale', { n: 4, angle: 30, gap: 40 }, [1, 0], { seed: 102 });
-      c.topPart(0, 'hex', { cell: 110, fill: 20 }, [0, 1], 'hood', 103, { flip: true });
-      c.topPart(1, 'hex', { cell: 110, fill: 20 }, [1, 0], 'roof', 104);
-      c.topPart(2, 'hex', { cell: 110, fill: 20 }, [0, 1], 'trunk', 105);
-      c.end('front', W * .96, H * .26, 'hex', { cell: 85, fill: 20 }, [0, 1], 106);
-      c.end('rear', W * .96, H * .26, 'hex', { cell: 85, fill: 20 }, [0, 1], 107);
+      const m = c.belt - c.sill, cl = (i, w, d = 0) => LV.claw(LV.bez([c.D0 + 60 + i * 330 + d, c.sill - 40 + d * .4], [c.D1 - 140 + i * 320 + d, c.sill + m * .22], [c.D1 + 300 + i * 310 + d, c.belt - 60], [c.L - 900 + i * 300 + d, c.H + 330], 46), w);
+      c.w([0, 1, 2, 3].map(i => cl(i, 92 - i * 5, 40)), 1, { end: 'none' }); c.w([0, 1, 2, 3].map(i => cl(i, 98 - i * 5)), 0, { end: 'none' });
+      const z = c.W / 2, h = c.ws0; for (const [t, d] of [[1, 34], [0, 0]]) c.t([0, 1, 2].map(i => LV.claw(LV.bez([-330 + i * 40 + d, z * (.62 - i * .42)], [h * .25 + d, z * (.42 - i * .42)], [h * .6 + d, z * (.22 - i * .42)], [h + 160 + d, z * (.08 - i * .40)], 40), 125 - i * 12)), t, { ends: ['front'] });
+      c.e('rear', [G.rect(0, c.sill + 40, c.W / 2, 90)], 0); c.e('rear', [G.rect(0, c.sill + 142, c.W / 2, 26)], 1);
     }
   },
-  retro: {
-    name: 'Rétro Groupe B', blurb: 'Faisceau de bandes bleu / rouge avec décrochement sur le flanc, capot et toit – icône des années 80',
-    pal: [['Bleu roi', '#1b4fa3'], ['Rouge', '#d71920'], ['Blanc', '#ffffff']], light: 2, dark: 0,
+  damier: {
+    name: 'Drapeau', blurb: 'Damier d\'arrivée ondulé qui grossit vers l\'arrière, bordé de deux rubans. Damier repris sur le toit.', pal: [ROUGE, NOIR, BLANC], light: 2, dark: 1,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(-L * .02, H * .3, L * 1.04, H * .55, 'lignes', { n: 4, thick: 8, kink: 46, drop: 22 }, [0, 1, 0], { seed: 111 });
-      c.stripes(W, L, [0, 1, 0]);
-      c.end('front', W * .96, H * .22, 'lignes', { n: 4, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 112);
-      c.end('rear', W * .96, H * .22, 'lignes', { n: 4, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 113);
+      const m = c.belt - c.sill, u0 = c.D0 - 60, n = 15, rows = 5, len = c.L + 420 - u0, X = i => u0 + len * Math.pow(i / n, 1.45), y = u => c.sill + m * (.36 + .16 * Math.sin((u - u0) / c.L * 6.2)), hh = u => m * (.10 + .20 * Math.pow(Math.max(0, (u - u0) / len), .8)) * 2, A = [];
+      const pt = (i, r) => { const u = X(i); return [u + (r / rows - .5) * hh(u) * .5, y(u) + (r / rows - .5) * hh(u)]; };
+      for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) if ((i + r) % 2 === 0) { const q = []; for (let t = 0; t <= 4; t++) q.push(pt(i + t / 4, r)); for (let t = 4; t >= 0; t--) q.push(pt(i + t / 4, r + 1)); A.push(q); }
+      c.w(A, 1, { end: 'wrap' }); const ed = (r, d) => { const q = []; for (let i = 0; i <= n * 4; i++) { const p = pt(i / 4, r); q.push([p[0], p[1] + d]); } return [[u0 - 620, y(u0) + d * .2], ...q]; };
+      c.w([ribbon(ed(rows, 42), t => 10 + 56 * t), ribbon(ed(0, -42), t => 10 + 56 * t)], 0, { end: 'wrap' });
+      const z = c.zE((c.ws1 + c.rg0) / 2), q = z * 2 / 8, R = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) R.push(G.rect(c.rg0 - 40 - (i + 1) * q, -z + j * q, q, q)); c.t(R, 1, { end: 'none' }); c.t([G.rect(c.rg0 - 75 - 3 * q - 40, -z, 40, z * 2)], 0, { end: 'none' });
+      for (const s of [1, -1]) c.t([[[-600, s * 60], [-600, s * 250], [c.ws0 + 200, s * 170], [c.ws0 + 200, s * 60]]], 0, { ends: ['front'] });
     }
   },
-  eclair: {
-    name: 'Éclair Groupe A', blurb: 'Bande en marches d\'escalier bleu / jaune + liserés sur flancs blancs – esprit 106 / Saxo Gr.A',
-    pal: [['Bleu roi', '#1b4fa3'], ['Jaune', '#ffd400'], ['Blanc', '#ffffff']], light: 2, dark: 0,
+  rayons: {
+    name: 'Rayons', blurb: 'Rayons qui partent du nez et s\'élargissent sur toute la voiture, toit compris. Rétro et explosif.', pal: [JAUNE, ROUGE, BLANC], light: 2, dark: 1, panel: true,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(-L * .02, H * .45, L * 1.04, H * .5, 'eclair', { steps: 2, thick: 20, rise: 38 }, [0, 1, 0], { seed: 121 });
-      c.topPart(0, 'eclair', { steps: 1, thick: 24, rise: 30 }, [0, 1, 0], 'hood', 122);
-      c.topPart(2, 'eclair', { steps: 1, thick: 24, rise: 30 }, [0, 1, 0], 'trunk', 123, { flip: true });
-      c.end('front', W * .96, H * .24, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 124);
-      c.end('rear', W * .96, H * .24, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 125);
+      const o = [-420, c.sill + (c.belt - c.sill) * .42], ray = (a, b, r0 = 0, r1 = 9000) => { const p = (g, r) => [o[0] + Math.cos(g * Math.PI / 180) * r, o[1] + Math.sin(g * Math.PI / 180) * r]; return [p(a, r0), p(a, r1), p(b, r1), p(b, r0)]; };
+      c.w([ray(-11, -6.4), ray(-3.2, 1.2), ray(4.6, 9.4), ray(13.2, 18.5), ray(23, 29), ray(34.5, 42), ray(49, 58), ray(67, 79)], 0); c.w([ray(-5.8, -4.0), ray(1.8, 3.4), ray(10.2, 12), ray(19.5, 21.6), ray(30.2, 32.8), ray(43.6, 47)], 1);
     }
   },
-  bicolore: {
-    name: 'Bicolore Biseauté', blurb: 'Grand bloc jaune à bord angulaire + liserés noirs – esprit Clio Super 1600',
-    pal: [['Jaune', '#ffd400'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, H * .1, L * .62, H * .84, 'bloc', { facets: 2, reach: 85 }, [0, 1, 0], { seed: 131, flip: true });
-      c.topPart(0, 'bloc', { facets: 2, reach: 70 }, [0, 1, 0], 'hood', 132);
-      c.topPart(1, 'bloc', { facets: 1, reach: 60 }, [1, 0, 1], 'roof', 133);
-      c.end('front', W * .96, H * .3, 'bloc', { facets: 2, reach: 70 }, [0, 1, 0], 134);
-      c.end('rear', W * .96, H * .3, 'bloc', { facets: 2, reach: 60 }, [0, 1, 0], 135);
+  sommets: {
+    name: 'Sommets', blurb: 'Deux lignes de crêtes superposées, neiges blanches. Pour les rallyes de montagne.', pal: [BLEU, NUIT, BLANC], light: 2, dark: 1,
+    fn(c, rnd) {
+      const m = c.belt - c.sill, ridge = (n, b, h, ph) => { const o = []; for (let i = 0; i <= n; i++) { const u = -900 + (c.L + 1800) * i / n + (rnd() - .5) * 90, pk = i % 2 ? 1 : 0; o.push([u, c.sill + m * (b + pk * h * (.55 + .45 * Math.sin(i * 1.7 + ph) ** 2) + rnd() * .04)]); } return o; }, fill = r => [...r, [c.L + 1000, -300], [-1000, -300]];
+      const back = ridge(17, .42, .52, .4), front = ridge(21, .16, .34, 2); c.w([fill(back)], 0, { end: 'wrap' }); c.w([fill(front)], 1, { end: 'wrap' });
+      const snow = []; back.forEach((p, i) => { if (i % 2 === 0 || !back[i + 1] || !back[i - 1]) return; const a = back[i - 1], b = back[i + 1], L1 = t => [p[0] + (a[0] - p[0]) * t, p[1] + (a[1] - p[1]) * t], R1 = t => [p[0] + (b[0] - p[0]) * t, p[1] + (b[1] - p[1]) * t], l = L1(.36), r = R1(.42), w = r[0] - l[0], y = Math.min(l[1], r[1]); snow.push([p, r, [r[0] - w * .2, y + 26], [r[0] - w * .38, y - 22], [r[0] - w * .58, y + 34], [r[0] - w * .78, y - 6], l]); }); c.w(snow, 2, { end: 'wrap', name: 'Neige' });
+      const z = c.W / 2, hr = (n, b, h) => { const o = []; for (let i = 0; i <= n; i++) o.push([b + (i % 2 ? h * (.7 + .3 * rnd()) : 0), -z + 2 * z * i / n]); return [...o, [-900, z], [-900, -z]]; }; c.t([hr(10, c.ws0 * .18, c.ws0 * .34)], 0, { ends: [] }); c.t([hr(12, c.ws0 * .05, c.ws0 * .22)], 1, { ends: [] });
     }
   },
-  camo: {
-    name: 'Camo Rallye', blurb: 'Grosses taches orange / bleu / noir superposées – look libre « showcar », aplats simples à peler',
-    pal: [['Orange', '#f47b20'], ['Bleu roi', '#1b4fa3'], ['Noir', '#111111']], light: 2, dark: 2,
+  nezqueue: {
+    name: 'Nez & queue', blurb: 'Avant et arrière en couleur, portières claires pour le numéro, filets francs. Esprit Super 1600.', pal: [JAUNE, NOIR, BLANC], light: 2, dark: 1, panel: true,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .02, H * .12, L * .96, H * .84, 'camo', { n: 20, size: 18 }, [0, 1, 2], { seed: 141 });
-      c.topPart(0, 'camo', { n: 12, size: 22 }, [0, 1, 2], 'hood', 142);
-      c.topPart(1, 'camo', { n: 10, size: 22 }, [1, 2, 0], 'roof', 143);
-      c.topPart(2, 'camo', { n: 12, size: 22 }, [2, 0, 1], 'trunk', 144);
-      c.end('front', W * .96, H * .3, 'camo', { n: 10, size: 22 }, [0, 1, 2], 145);
-      c.end('rear', W * .96, H * .3, 'camo', { n: 10, size: 22 }, [0, 1, 2], 146);
+      const S = (u, d) => [...LV.bez([u - 60 + d, -250], [u + 260 + d, 250], [u - 150 + d, 620], [u + 330 + d, 1150], 40), [u + 900 + d, 2600]], a = c.D0 + 90, b = c.D1 + 330;
+      c.w([[...S(a, 0), [-1600, 2600], [-1600, -250]]], 0); c.w([ribbon(S(a, 58), () => 62)], 1); c.w([ribbon(S(a, 128), () => 22)], 0);
+      c.w([[...S(b, 0), [c.L + 2600, 2600], [c.L + 2600, -250]]], 0); c.w([ribbon(S(b, -58), () => 62)], 1); c.w([ribbon(S(b, -128), () => 22)], 0); c.w([ribbon(S(b, 330), () => 120), ribbon(S(b, 450), () => 40)], 1);
     }
   },
-  groupeN: {
-    name: 'Sobre Groupe N', blurb: 'Bandes de bas de caisse + faces, le reste laissé à la couleur d\'origine – sobre, rapide à poser',
-    pal: [['Bleu roi', '#1b4fa3'], ['Rouge', '#d71920'], ['Blanc', '#ffffff']], light: 2, dark: 0,
+  sobre: {
+    name: 'Sobre Groupe N', blurb: 'Une ligne de caisse tendue, un accent sur le montant et le nez. Rapide à poser, économique.', pal: [ROUGE, NOIR, BLANC], light: 2, dark: 1,
     fn(c) {
-      const { L, H, W } = c;
-      c.side(0, H * .8, L, H * .14, 'lignes', { n: 3, thick: 22, kink: 52, drop: 0 }, [0, 1, 0], { seed: 151 });
-      c.side(L * .55, H * .42, L * .45, H * .3, 'rafale', { n: 3, angle: 40, gap: 45 }, [0, 1], { seed: 152 });
-      c.end('front', W * .96, H * .2, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 153);
-      c.end('rear', W * .96, H * .2, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 154);
-    }
-  },
-  colorblock: {
-    name: 'Color Block WRC', blurb: 'Nez en couleur vive, arrière sombre, flashs blancs aux jonctions – tendance WRC actuelle (gros aplats nets)',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, 0, L * .5, H, 'bloc', { facets: 2, reach: 90 }, [0, 2, 2], { seed: 161, flip: true });
-      c.side(L * .5, 0, L * .5, H, 'bloc', { facets: 2, reach: 90 }, [1, 2, 2], { seed: 162 });
-      c.side(L * .3, H * .5, L * .4, H * .4, 'rafale', { n: 3, angle: 42, gap: 50 }, [2, 2], { seed: 163 });
-      c.topPart(0, 'bloc', { facets: 2, reach: 95 }, [0, 2, 2], 'hood', 164, { flip: true });
-      c.topPart(2, 'bloc', { facets: 2, reach: 95 }, [1, 2, 2], 'trunk', 165);
-      c.end('front', W * .96, H * .3, 'bloc', { facets: 1, reach: 95 }, [0, 2, 2], 166);
-      c.end('rear', W * .96, H * .3, 'bloc', { facets: 1, reach: 95 }, [1, 2, 2], 167);
-    }
-  },
-  deuxtons: {
-    name: 'Deux tons Groupe A', blurb: 'Nez, ailes et toit en couleur, portes blanches avec panneau numéro – look 205 / Saxo F2000',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1, panel: true,
-    fn(c) {
-      const { L, H, W, v } = c;
-      c.side(0, 0, v.door[0] - 20, H, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], { seed: 171, flip: true });
-      c.side(v.door[2] - 20, 0, L - v.door[2] + 20, H, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], { seed: 172 });
-      c.side(v.door[0], H * .86, v.door[2] - v.door[0], H * .12, 'lignes', { n: 2, thick: 40, kink: 50, drop: 0 }, [0, 1], { seed: 173 });
-      c.topPart(0, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], 'hood', 174);
-      c.topPart(1, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], 'roof', 175);
-      c.end('front', W * .96, H * .3, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], 176);
-    }
-  },
-  damierax: {
-    name: 'Damier de toit', blurb: 'Toit en damier, diagonale et bandes tricolores qui remontent à l\'arrière – esprit AX GTI',
-    pal: [['Noir', '#111111'], ['Rouge', '#d71920'], ['Blanc', '#ffffff']], light: 2, dark: 0,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .06, H * .62, L * .9, H * .3, 'lignes', { n: 3, thick: 8, kink: 58, drop: -26 }, [0, 1, 0], { seed: 181 });
-      c.topPart(1, 'echiquier', { cell: 52, rows: 5 }, [0], 'roof', 182);
-      c.topPart(0, 'rafale', { n: 2, angle: 38, gap: 35 }, [1, 0], 'hood', 183);
-      c.stripes(W, L, [1, 0, 1]);
-      c.end('front', W * .94, H * .14, 'echiquier', { cell: 36, rows: 2 }, [0], 184);
-      c.end('rear', W * .94, H * .14, 'echiquier', { cell: 36, rows: 2 }, [0], 185);
-    }
-  },
-  swoosh2: {
-    name: 'Courbes Rallye 2', blurb: 'Grand aplat rouge limité par une courbe en S + liserés jaune et noir, capot et toit blancs – esprit C2 R2',
-    pal: [['Rouge', '#d71920'], ['Jaune', '#ffd400'], ['Noir', '#111111']], light: 2, dark: 2,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, H * .1, L, H * .88, 'arc', { amp: 32, gap: 30, thick: 26 }, [0, 1, 2], { seed: 191, flip: true });
-      c.topPart(0, 'arc', { amp: 25, gap: 26, thick: 22 }, [0, 1, 2], 'hood', 192);
-      c.topPart(2, 'arc', { amp: 25, gap: 26, thick: 22 }, [0, 1, 2], 'trunk', 193, { flip: true });
-      c.end('front', W * .96, H * .3, 'arc', { amp: 20, gap: 24, thick: 20 }, [0, 1, 2], 194);
-      c.end('rear', W * .96, H * .3, 'arc', { amp: 20, gap: 24, thick: 20 }, [0, 1, 2], 195);
+      const m = c.belt - c.sill, y = c.sill + m * .17, w = m * .20, k = c.D1 + 200; c.w([LV.band([[-1200, y], [k, y], [k + 330, y + 330], [c.L + 1200, y + 330]], w)], 0, { end: 'wrap' }); c.w([LV.band([[-1200, y + w * .80], [k - w * .33, y + w * .80], [k + 330 - w * .33, y + 330 + w * .80], [c.L + 1200, y + 330 + w * .80]], w * .28)], 1, { end: 'wrap' });
+      const z = c.W / 2; c.t([[[-500, z * .20], [-500, z * .62], [c.ws0 + 200, z * .40], [c.ws0 + 200, z * .20]]], 0, { ends: ['front'] }); c.t([[[-500, z * .69], [-500, z * .77], [c.ws0 + 200, z * .53], [c.ws0 + 200, z * .47]]], 1, { ends: ['front'] });
     }
   },
   camion: {
-    name: 'Camion / Pro (nom de société)', blurb: 'Vagues + gros lettrage société – utilitaires et poids lourds',
-    pal: [['Bleu roi', '#1b4fa3'], ['Blanc', '#ffffff'], ['Orange', '#f47b20']], light: 1, dark: 0,
+    name: 'Pro / camion', blurb: 'Grande vague et lettrage de société : utilitaires, camions, assistance.', pal: [BLEU, ORANGE, BLANC], light: 2, dark: 0,
     fn(c) {
-      const { L, H, W, v } = c;
-      const big = v.id === 'truck' || v.id === 'van';
-      const x0 = big ? v.door[2] : L * .2;
-      c.side(x0, H * .52, L - x0, H * .4, 'vagues', { amp: 28, waves: 1.6 }, [0, 2, 0], { seed: 61 });
-      c.sideText(x0 + (L - x0) / 2, H * (big ? .32 : .3), c.name || 'VOTRE SOCIÉTÉ', 'Anton', Math.min(H * (big ? .12 : .1), 260), 6, 0, 0);
-      c.sideText(x0 + (L - x0) / 2, H * (big ? .43 : .4), c.sub || 'TRANSPORT · LOGISTIQUE', 'RussoOne', Math.min(H * .05, 110), 8, 0, 2);
-      c.topPart(1, 'bandes', { skew: 0, gap: 30 }, [0, 2, 1], 'roof', 62);
-      c.end('front', W * .9, H * .14, 'vagues', { amp: 30, waves: 1.2 }, [0, 2, 0], 63);
-      c.end('rear', W * .9, H * .2, 'vagues', { amp: 30, waves: 1.2 }, [0, 2, 0], 64);
+      const big = c.v.id === 'truck' || c.v.id === 'van', x0 = big ? c.D2 : c.D0, ref = big ? c.H * .5 : c.belt, m = ref - c.sill;
+      const ln = [[-900, c.sill + m * .25], ...LV.bez([0, c.sill + m * .25], [c.L * .35, c.sill + m * .05], [c.L * .55, c.sill + m * .95], [c.L * .78, c.sill + m * .62], 40), ...LV.bez([c.L * .78, c.sill + m * .62], [c.L * .88, c.sill + m * .48], [c.L * .95, c.sill + m * .7], [c.L + 900, c.sill + m * 1.3], 30).slice(1)], u = m * .1;
+      c.w([[...ln, [c.L + 900, -300], [-900, -300]]], 0, { end: 'wrap' }); c.w([ribbon(LV.shift(ln, u * .9), () => u)], 1, { end: 'wrap' }); c.w([ribbon(LV.shift(ln, u * 1.9), () => u * .4)], 0, { end: 'wrap' });
+      if (big) { const xc = x0 + (c.L - x0) / 2; c.sideText(xc, c.H * .30, c.name || 'VOTRE SOCIÉTÉ', 'Anton', c.H * .11, 6, 8, 0, (c.L - x0) * .84); c.sideText(xc, c.H * .40, c.sub || 'TRANSPORT · LOGISTIQUE', 'RussoOne', c.H * .036, 10, 8, 1, (c.L - x0) * .7); }
     }
   }
 };
-
-/** évide 'base' à l'endroit de 'top' (réserve) quand 'top' est dans un calque situé SOUS 'base' */
-function punch(base, top) {
-  const w = G.diff(wRings(base), wRings(top));
-  base.rings = G.xf(w, [1, 0, 0, 1, -base.x, -base.y]); base.sx = base.sy = 1; base.rot = 0; base.fx = false; base._wk = null; base.lb = G.bbox(base.rings) || base.lb;
-}
-function applyStyle(key, opt = {}) {
-  const st = STYLES[key], v = V(), R = REG(), { L, H, W } = v;
-  if (opt.clear !== false) { S.objs = []; S.layers = []; st.pal.forEach(p => addLayer(p[0], p[1])); }
-  // calques cibles = ceux dont la couleur ~ celle du style (ou nouveaux)
-  const ids = st.pal.map(p => { let l = S.layers.find(l => l.color.toLowerCase() === p[1].toLowerCase()); if (!l) l = addLayer(p[0], p[1]); return l.id; });
-  const out = [];
-  const seed0 = opt.seed || 1;
-  const hwAt = x => halfWidth(v, x);
-  const regs = { // zones de la vue du dessus (coordonnées locales)
-    hood: { y0: 20, y1: v.ws[0] + 40 }, roof: { y0: v.ws[1] - 60, y1: v.rg[0] + 60 }, trunk: { y0: v.rg[1] - 40, y1: L - 20 }
-  };
-  const c = {
-    v, L, H, W, name: opt.company, sub: opt.sub,
-    side(lx, ly, lw, lh, gen, params, tiers, o = {}) {
-      const rot = o.rot || 0, flip = !!o.flip;
-      for (const sd of ['left', 'right']) {
-        const seed = (o.seed || 1) + seed0 * 100 + (opt.asym && sd === 'right' ? 57 : 0);
-        const lcx = lx + lw / 2, lcy = ly + lh / 2; const r = R[sd];
-        const place = sd === 'left' ? { x: r.x + lcx, y: r.y + lcy, rot, fx: flip } : { x: r.x + (L - lcx), y: r.y + lcy, rot: -rot, fx: !flip };
-        out.push(...genGroup(gen, params, seed, lw, lh, tiers.map(i => ids[i]), place, 'noglass', STYLES[key].name));
-      }
-    },
-    sideText(lx, ly, str, font, size, track, skew, layerIdx) {
-      for (const sd of ['left', 'right']) {
-        const r = R[sd]; const x = sd === 'left' ? r.x + lx : r.x + (L - lx);
-        const t = textObj(str, font, size, track, skew, 'center', ids[layerIdx], { x, y: r.y + ly }); if (t) { t.clip = 'noglass'; out.push(t); }
-      }
-    },
-    topPart(tierShift, gen, params, tiers, zone, seed, o = {}) {
-      const z = regs[zone]; if (!z || z.y1 - z.y0 < 120) return;
-      const r = R.top, len = z.y1 - z.y0, wid = Math.min(W * .96, 2 * hwAt((z.y0 + z.y1) / 2) * .98);
-      const rot = o.rot ?? -90, wScale = o.scaleH || 1;
-      const place = { x: r.x + W / 2, y: r.y + (z.y0 + z.y1) / 2, rot, fx: !!o.flip };
-      out.push(...genGroup(gen, params, seed + seed0 * 100, len, wid * wScale, tiers.map(i => ids[i]), place, 'noglass', STYLES[key].name));
-    },
-    stripes(w, l, tiers) { // bandes centrales (dessus)
-      const r = R.top, sw = W * .38;
-      const place = { x: r.x + W / 2, y: r.y + l / 2, rot: 0 };
-      out.push(...genGroup('bandes', { skew: 0, gap: 28 }, 5, sw, l * .995, tiers.map(i => ids[i]), place, 'noglass', 'Bandes racing'));
-    },
-    end(view, w, h, gen, params, tiers, seed) {
-      const r = R[view]; const place = { x: r.x + W / 2, y: r.y + H - Math.max(v.frontBot, 300) - h * .35 };
-      out.push(...genGroup(gen, params, seed + seed0 * 100, w, h, tiers.map(i => ids[i]), place, 'noglass', STYLES[key].name));
-    }
-  };
-  st.fn(c);
-  // ---- accessoires communs : ronds de porte, noms, bandeau pare-brise, sponsors ----
-  const light = ids[st.light], dark = ids[st.dark], num = opt.num || '12';
-  const dd = Math.min(v.id === 'truck' ? 640 : 380, (v.belt - v.clear) * .55);
-  const rcx = (v.door[0] + v.door[1]) / 2, rcy = H - (v.belt + v.clear) / 2 + 10;
-  for (const sd of ['left', 'right']) {
-    const r = R[sd], x = sd === 'left' ? r.x + rcx : r.x + (L - rcx), y = r.y + rcy;
-    const disc = st.panel ? cobj('Panneau de porte', [G.roundRect(x - dd * .7, y - dd * .48, dd * 1.4, dd * .96, dd * .09)], light) : shapeObj('ellipse', dd, dd, light, { x, y }); disc.name = st.panel ? 'Panneau de porte' : 'Rond de porte'; disc.gid = 'rd' + sd;
-    const t = textObj(String(num), 'Anton', dd * .5, 0, 0, 'center', dark, { x, y });
-    if (t) { t.gid = disc.gid; t.name = 'N° ' + num; if (S.layers.findIndex(l => l.id === dark) < S.layers.findIndex(l => l.id === light)) punch(disc, t); out.push(disc, t); }
-    // nom équipage sur vitre arrière latérale (bandeau bas de vitre)
-    const crew = opt.crew || 'PILOTE / COPILOTE';
-    const gx = (v.door[1] + v.door[2]) / 2 + 100; const nt = textObj(crew, 'RussoOne', Math.max(34, (v.belt - v.clear) * .075), 3, 8, 'center', light, { x: sd === 'left' ? r.x + gx : r.x + (L - gx), y: r.y + H - v.belt - 70 });
-    if (nt) { nt.name = 'Équipage'; out.push(nt); }
-    // sponsors bas de caisse
-    const x0 = v.wheels[0].x + v.wheels[0].r + 90, x1 = v.wheels[1].x - v.wheels[1].r - 90;
-    const sp = textObj(opt.sponsor || 'PARTENAIRE 1  ·  PARTENAIRE 2  ·  PARTENAIRE 3', 'BebasNeue', Math.max(36, (v.belt - v.clear) * .07), 5, 0, 'center', dark, { x: sd === 'left' ? r.x + (x0 + x1) / 2 : r.x + (L - (x0 + x1) / 2), y: r.y + H - v.clear - 105 });
-    if (sp) { const bb = G.bbox(sp.rings); if (bb.w > x1 - x0) { sp.sx = sp.sy = (x1 - x0) / bb.w; } sp.name = 'Sponsors bas de caisse'; sp.clip = 'noglass'; out.push(sp); }
-  }
-  // numéro sur le toit
-  if (v.rg[0] - v.ws[1] > 300) {
-    const r = R.top, y = (v.ws[1] + v.rg[0]) / 2;
-    const rn = textObj(String(num), 'Anton', Math.min(W * .34, (v.rg[0] - v.ws[1]) * .4), 0, 0, 'center', dark, { x: r.x + W / 2, y: r.y + y });
-    if (rn) { rn.rot = -90; rn.name = 'N° toit'; out.push(rn); }
-  }
-  // bandeau pare-brise
-  if (v.ws[1] - v.ws[0] > 200) {
-    const r = R.top, ybn = v.ws[0] + 150, bw = hwAt(ybn) * 2 * .8, bh = 150;
-    const bar = makeObj({ name: 'Bandeau pare-brise', rings: G.center([G.rect(0, 0, bw, bh)]).rings, layer: dark, x: r.x + W / 2, y: r.y + ybn, clip: 'none', gid: 'bn' });
-    const bt = textObj((opt.crew || 'PILOTE / COPILOTE'), 'RacingSansOne', 90, 4, 0, 'center', light, { x: r.x + W / 2, y: r.y + ybn });
-    if (bt) { const bb = G.bbox(bt.rings); if (bb.w > bw * .92) { bt.sx = bt.sy = bw * .92 / bb.w; } bt.rot = 180; bt.gid = 'bn'; if (S.layers.findIndex(l => l.id === light) < S.layers.findIndex(l => l.id === dark)) punch(bar, bt); out.push(bar, bt); }
-  }
-  S.objs.push(...out);
-  S.sel = new Set();
-}
 
 /* ---- kit.js ---- */
 /* ===== kit.js : kit rallye — noms de vitres (+ drapeau + groupe sanguin), ronds de porte, numéros, sponsors ===== */
@@ -10277,6 +10255,75 @@ function addSponsorStrip(str, layer) {
   if (out.length) { S.objs.push(...out); S.sel = new Set(out.map(o => o.id)); commit(); }
 }
 
+/* ---- styles.js ---- */
+/* ===== styles.js : application d'une déco complète (composition + numéros, équipage, partenaires lisibles) ===== */
+'use strict';
+const STYLES = LIVERIES;
+/** évide 'base' à l'endroit de 'top' (réserve) quand 'top' est dans un calque situé SOUS 'base' */
+function punch(base, top) {
+  const w = G.diff(wRings(base), wRings(top));
+  base.rings = G.xf(w, [1, 0, 0, 1, -base.x, -base.y]); base.sx = base.sy = 1; base.rot = 0; base.fx = false; base._wk = null; base.lb = G.bbox(base.rings) || base.lb;
+}
+const lum = c => { const f = i => { const v = parseInt(c.substr(i, 2), 16) / 255; return v <= .04 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(1) + .7152 * f(3) + .0722 * f(5); };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const inRings = (rs, x, y) => { let c = false; for (const r of rs) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+/** couleur visible en un point de la planche (calque le plus haut), carrosserie sinon */
+function colorAt(objs, x, y) { for (let i = S.layers.length - 1; i >= 0; i--) for (const o of objs) if (o.layer === S.layers[i].id && inRings(cRings(o), x, y)) return S.layers[i].color; return S.paint; }
+
+function applyStyle(key, opt = {}) {
+  const st = STYLES[key], v = V(), R = REG(), { L, H, W } = v, P = PALETTES[opt.pal] || PALETTES.std;
+  const pal = st.pal.map((p, i) => P[1] && P[1][i] ? [COLOR_NAME[P[1][i]] || 'Couleur ' + (i + 1), P[1][i]] : p);
+  if (P[2]) { S.paint = P[2]; S.autoPaint = P[2]; } else if (S.autoPaint && S.paint === S.autoPaint) { S.paint = '#ffffff'; S.autoPaint = null; }
+  if (opt.clear !== false) { S.objs = []; S.layers = []; }
+  const lay = p => { const l = S.layers.find(q => q.color.toLowerCase() === p[1].toLowerCase()); return (l || addLayer(p[0], p[1])); };
+  const ids = pal.map(p => lay(p).id), all = () => S.layers, out = [];
+  // une teinte claire et une teinte sombre sont toujours disponibles pour les textes
+  if (!pal.some(p => lum(p[1]) > .6)) ids.push(lay(['Blanc', '#ffffff']).id); if (!pal.some(p => lum(p[1]) < .12)) ids.push(lay(['Noir', '#111111']).id);
+  const mine = all().filter(l => ids.includes(l.id)), light = mine.reduce((a, b) => lum(b.color) > lum(a.color) ? b : a), dark = mine.reduce((a, b) => lum(b.color) < lum(a.color) ? b : a);
+  const idx = id => S.layers.findIndex(l => l.id === id);
+  /** pose un texte / panneau : évide les couleurs situées au-dessus de lui */
+  const seat = o => { const b = G.bbox(wRings(o)); if (!b) return; for (const q of out) if (idx(q.layer) > idx(o.layer)) { const c = G.bbox(wRings(q)); if (c && c.x0 < b.x1 && c.x1 > b.x0 && c.y0 < b.y1 && c.y1 > b.y0) punch(q, o); } out.push(o); };
+  /** meilleure couleur de texte pour une zone, d'après ce qu'il y a dessous */
+  const legible = (x0, y, x1) => { const under = []; for (let i = 0; i <= 8; i++) under.push(colorAt(out, x0 + (x1 - x0) * i / 8, y)); return mine.map(l => [Math.min(...under.map(u => contrast(l.color, u))), l]).sort((a, b) => b[0] - a[0])[0]; };
+  const push = (view, rings, tier, name) => { if (rings.length) out.push(cobj(name, rings, ids[tier], { clip: 'noglass', gid: 'dk' + view + tier })); };
+  const seed = (opt.seed || 1), mk = sd => Object.assign(unwrap(v, R, sd ? (view, r, t, n) => { if (view === sd) push(view, r, t, n); } : push), { v, L, H, W, F: v.wheels[0].x, B: v.wheels[1].x, sill: v.clear, belt: v.belt, D0: v.door[0], D1: v.door[1], D2: v.door[2], ws0: v.ws[0], ws1: v.ws[1], rg0: v.rg[0], rg1: v.rg[1], name: opt.company, sub: opt.sub,
+    sideText(x, y, str, font, size, track, skew, tier, maxW) { for (const s of ['left', 'right']) { const t = textObj(str, font, size, track, skew, 'center', ids[tier], { x: s === 'left' ? R[s].x + x : R[s].x + L - x, y: R[s].y + y }); if (!t) continue; const b = G.bbox(t.rings); if (maxW && b.w > maxW) t.sx = t.sy = maxW / b.w; const w = (b.w * t.sx) / 2, best = legible(t.x - w, t.y, t.x + w); t.layer = best[1].id; t.clip = 'noglass'; seat(t); } } });
+  if (opt.asym) { // côté droit : variante différente (graine décalée)
+    st.fn(Object.assign(mk(), {}), rng(seed * 97 + 5)); for (let i = out.length - 1; i >= 0; i--) if (out[i].gid && out[i].gid.startsWith('dkright')) out.splice(i, 1); const c2 = mk('right'), D = c2.D1; c2.D1 = D + 170; c2.D0 += 90; st.fn(c2, rng(seed * 97 + 61));
+  } else { const c = mk(); if (seed > 1) { const q = rng(seed * 31); c.D0 += q.range(-140, 160); c.D1 += q.range(-220, 220); c.sill += q.range(-20, 50); } st.fn(c, rng(seed * 97 + 5)); }
+
+  // ---- numéros, équipage, partenaires ----
+  const num = String(opt.num || '12'), crew = opt.crew || 'PILOTE / COPILOTE', w0 = Object.assign({ ar: v.wheels[0].r * 1.2 }, v.wheels[0]), onW = v.door[1] < w0.x + w0.ar + 350, zb = onW ? w0.r + w0.ar + 40 : v.clear, dgl = viewGeom(v, 'left').glass.map(q => G.bbox([q])).filter(b => b.x0 < v.door[1] && b.x1 > v.door[0]), zt = onW && dgl.length ? H - Math.max(...dgl.map(b => b.y1)) - 20 : v.belt, dd = Math.min(440, Math.max(220, zt - zb) * (onW ? .86 : .66)), rcx = onW ? (v.door[0] + v.door[1]) / 2 : (Math.max(v.door[0], w0.x + w0.ar + 60) + v.door[1]) / 2, rcy = H - (zt + zb) / 2 - (onW ? 0 : 12);
+  for (const sd of ['left', 'right']) {
+    const r = R[sd], X = q => sd === 'left' ? r.x + q : r.x + L - q, x = X(rcx), y = r.y + rcy;
+    const disc = cobj(st.panel ? 'Panneau de porte' : 'Rond de porte', [st.panel ? G.roundRect(x - dd * .62, y - dd * .5, dd * 1.24, dd, dd * .06) : G.circle(x, y, dd / 2, 80)], light.id, { clip: 'noglass', gid: 'rd' + sd }); seat(disc);
+    const t = textObj(num, 'Anton', dd * (st.panel ? .66 : .5), 0, 0, 'center', dark.id, { x, y }); if (t) { const b = G.bbox(t.rings), mx = dd * (st.panel ? 1.08 : .78); if (b.w > mx) t.sx = t.sy = mx / b.w; t.gid = disc.gid; t.name = 'N° ' + num; seat(t); }
+    const gl = viewGeom(v, sd).glass.map(q => G.bbox([q])).filter(b => b.w > L * .1 && (sd === 'left' ? b.cx : L - b.cx) > v.door[1] - 60).sort((a, b) => b.w - a.w)[0];
+    if (gl) { const n = textObj(crew, 'RussoOne', Math.max(38, H * .034), 3, 8, 'center', light.id, { x: r.x + gl.cx, y: r.y + gl.y1 - 78 }); if (n) { const b = G.bbox(n.rings); n.sx = n.sy = Math.min(1.25, gl.w * .74 / b.w); n.name = 'Équipage'; out.push(n); } }
+    const x0 = v.wheels[0].x + v.wheels[0].r + 110, x1 = v.wheels[1].x - v.wheels[1].r - 110, sp = textObj(opt.sponsor || 'PARTENAIRE 1   ·   PARTENAIRE 2   ·   PARTENAIRE 3', 'BebasNeue', Math.max(42, (v.belt - v.clear) * .085), 4, 0, 'center', dark.id, { x: X((x0 + x1) / 2), y: r.y + H - v.clear - 88 });
+    if (sp) { const b = G.bbox(sp.rings); if (b.w > x1 - x0) sp.sx = sp.sy = (x1 - x0) / b.w; const q = b.w * sp.sx / 2, best = legible(sp.x - q, sp.y, sp.x + q); sp.layer = best[1].id; sp.name = 'Partenaires bas de caisse'; sp.clip = 'noglass';
+      if (best[0] < 2.6) { const hh = b.h * sp.sy / 2 + 16, k = 14, plate = cobj('Bandeau partenaires', [[[sp.x - q - 30, sp.y + hh], [sp.x - q - 30 + k, sp.y - hh], [sp.x + q + 30, sp.y - hh], [sp.x + q + 30 - k, sp.y + hh]]], light.id, { clip: 'noglass', gid: 'pt' + sd }); seat(plate); sp.layer = dark.id; sp.gid = 'pt' + sd; } seat(sp); }
+  }
+  if (v.rg[0] - v.ws[1] > 300 && !st.noRoof) { // n° de toit : liseré de contraste, lisible sur n'importe quel fond
+    const r = R.top, y = r.y + v.ws[1] + (v.rg[0] - v.ws[1]) * .42, x = r.x + W / 2, t = textObj(num, 'Anton', Math.min(W * .30, (v.rg[0] - v.ws[1]) * .36), 0, 0, 'center', dark.id, { x, y });
+    if (t) { t.rot = -90; const best = legible(x, y - 150, x), c = lum(best[1].color) > .35 ? light : dark, inv = c === light ? dark : light; t.layer = c.id; t.name = 'N° toit'; t.gid = 'nt'; const halo = cobj('Liseré n° toit', G.offset(wRings(t), 20), inv.id, { gid: 'nt' }); seat(halo); seat(t); }
+  }
+  if (v.ws[1] - v.ws[0] > 200) { // bandeau pare-soleil : suit le haut du pare-brise
+    const r = R.top, gl = viewGeom(v, 'top').glass.filter(q => { const b = G.bbox([q]); return b.w > W * .4 && b.cy < L * .6; }), strip = G.inter(gl, [G.rect(0, v.ws[1] - 190, W, 260)]);
+    if (strip.length) { const bar = cobj('Bandeau pare-soleil', G.xf(strip, [1, 0, 0, 1, r.x, r.y]), ids[0], { gid: 'bn' }), b = G.bbox(wRings(bar)); out.push(bar); const c = contrast(light.color, pal[0][1]) > contrast(dark.color, pal[0][1]) ? light : dark, t = textObj(crew, 'RussoOne', 74, 4, 0, 'center', c.id, { x: r.x + W / 2, y: b.y0 + 72 }); if (t) { const q = G.bbox(t.rings); t.sx = t.sy = Math.min(1, b.w * .72 / q.w); t.rot = 180; t.gid = 'bn'; t.name = 'Bandeau équipage'; seat(t); } }
+  }
+  S.objs.push(...out.filter(o => o.rings.length)); S.sel = new Set();
+}
+
+/* ---------- vignettes des styles (sur le véhicule en cours) ---------- */
+const _prev = {};
+function stylePreview(key, pal) {
+  const k = S.veh + (S.veh === 'plan' ? VEHICLES.plan.name : '') + '|' + pal + '|' + key; if (_prev[k]) return _prev[k];
+  const keep = { objs: S.objs, layers: S.layers, sel: S.sel, paint: S.paint, autoPaint: S.autoPaint }, c = document.createElement('canvas'), r = REG().left, w = 440, kx = w / (r.w + 60); c.width = w; c.height = Math.round((r.h + 50) * kx); const x = c.getContext('2d');
+  try { S.objs = []; S.layers = []; S.paint = '#ffffff'; applyStyle(key, { num: '12', pal }); x.scale(kx, kx); x.translate(30, 25); drawBase(x, 'left', { lw: 8 }); x.save(); x.translate(-r.x, -r.y); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); drawObjs(x); x.restore(); drawOver(x, 'left', .82); } finally { Object.assign(S, keep); }
+  return (_prev[k] = c.toDataURL('image/png'));
+}
+
 /* ---- hull3d.js ---- */
 /* ===== hull3d.js : volume 3D sculpté depuis les silhouettes 2D =====
  * Principe : carrosserie = profil (côté) ∩ contour (dessus) × section (face), arêtes fondues,
@@ -10334,12 +10381,12 @@ function hullField(v) {
     const up = sstep(hoodY, v.belt, y), roof = 1 - 0.7 * sstep(v.belt, H, y);
     const xs = x < mid ? Math.min(mid, x) - bowF * t2 * up * roof : x + bowR * t2 * sstep(v.belt - 60, v.belt + 120, y) * roof;
     const ds = dSide(xs, y + crown * t2 * up);
-    const hw = at(P, x) * at(F, y), hx = (at(P, x + 15) * at(F, y) - at(P, x - 15) * at(F, y)) / 30, hy = (at(F, y + 15) - at(F, y - 15)) * at(P, x) / 30;
+    const hw = at(P, x) * at(F, y) + flareAt(v, x, y), hx = (at(P, x + 15) * at(F, y) - at(P, x - 15) * at(F, y)) / 30, hy = (at(F, y + 15) - at(F, y - 15)) * at(P, x) / 30;
     return smax(ds, (az - hw) / Math.sqrt(1 + hx * hx + hy * hy), k);
   };
   const arch = (x, y, z) => { // <0 dans un passage de roue
     let d = 1e9; for (const a of arches) d = Math.min(d, Math.hypot(x - a.x, y - a.y) - a.r);
-    return Math.max(d, hwMax - depth - Math.abs(z));
+    return Math.max(d, hwMax + (v.flare || 0) * .2 - depth - Math.abs(z));
   };
   return (v._hf = { body, arch, f: (x, y, z) => smax(body(x, y, z), -arch(x, y, z), 10), arches, hwMax });
 }
@@ -10385,18 +10432,18 @@ function projectedMaterial(v) {
   const U = { tL: { value: null }, tR: { value: null }, tT: { value: null }, tF: { value: null }, tB: { value: null }, uDim: { value: new THREE.Vector3(v.L, v.H, v.W) }, uTop: { value: v.id === 'truck' ? 0.8 : 0.62 }, uA0: { value: new THREE.Vector3() }, uA1: { value: new THREE.Vector3() } };
   if (!MODEL.tris) hullField(v).arches.slice(0, 2).forEach((a, i) => U['uA' + i].value.set(v.L / 2 - a.x, a.y, a.r + 5)); // passages de roues : bord net calculé par pixel
   for (const k of ['tL', 'tR', 'tT', 'tF', 'tB']) U[k].value = BLANK_TEX();
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.22, side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.12, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDark; varying float vDark; varying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN0 = normal; vDark = aDark;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDark; attribute float aEdge; varying float vEdge; varying float vDark; varying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN0 = normal; vDark = aDark; vEdge = aEdge;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tL,tR,tT,tF,tB; uniform vec3 uDim; uniform float uTop; uniform vec3 uA0,uA1; float gDark; varying float vDark; varying vec3 vP; varying vec3 vN0; vec4 projCol;
+uniform sampler2D tL,tR,tT,tF,tB; uniform vec3 uDim; uniform float uTop; uniform vec3 uA0,uA1; float gDark; varying float vEdge; varying float vDark; varying vec3 vP; varying vec3 vN0; vec4 projCol;
 vec4 projSample(){ vec3 n = normalize(vN0), a = abs(n); float x = 0.5 - vP.x/uDim.x, y = vP.y/uDim.y, z = vP.z/uDim.z;
   vec4 cT = texture2D(tT, vec2(z+0.5, 1.0-x)), cF = texture2D(tF, vec2(0.5-z, y)), cB = texture2D(tB, vec2(z+0.5, y)), cL = texture2D(tL, vec2(x, y)), cR = texture2D(tR, vec2(1.0-x, y));
-  if (n.y > uTop) return cT;
+  if (n.y > uTop && vEdge >= 0.0) return cT; // sous l'arête de caisse (épaules, montants) : vue de côté
   if (a.x > a.z) return n.x > 0.0 ? cF : cB;
   return n.z < 0.0 ? cL : cR; }`)
-      .replace('#include <map_fragment>', 'projCol = sRGBToLinear(projSample()); gDark = uA0.z > 0.0 ? max(max(smoothstep(uA0.z+1.5, uA0.z-1.5, distance(vP.xy,uA0.xy)), smoothstep(uA1.z+1.5, uA1.z-1.5, distance(vP.xy,uA1.xy))), step(normalize(vN0).y, -0.75)) : vDark; diffuseColor.rgb = mix(projCol.rgb, vec3(0.012), gDark);')
+      .replace('#include <map_fragment>', 'projCol = sRGBToLinear(projSample()); gDark = uA0.z > 0.0 ? max(max(smoothstep(uA0.z+1.5, uA0.z-1.5, distance(vP.xy,uA0.xy)), smoothstep(uA1.z+1.5, uA1.z-1.5, distance(vP.xy,uA1.xy))), smoothstep(-0.55, -0.8, normalize(vN0).y)) : vDark; diffuseColor.rgb = mix(projCol.rgb, vec3(0.012), gDark);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, gDark);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - gDark;');
   };
@@ -10559,8 +10606,8 @@ function init3D() {
   const cam = T3.camera = new THREE.PerspectiveCamera(32, 1, 200, 200000);
   const oc = T3.controls = new THREE.OrbitControls(cam, el); oc.enableDamping = true; oc.dampingFactor = 0.08; oc.maxPolarAngle = Math.PI * 0.495; oc.minDistance = 1200; oc.maxDistance = 90000;
   // éclairage
-  sc.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 0.7));
-  const sun = T3.sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(-5000, 9000, 6000); sun.castShadow = true;
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 0.78));
+  const sun = T3.sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(-5000, 9000, 6000); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sh = sun.shadow.camera; sh.left = -7000; sh.right = 7000; sh.top = 7000; sh.bottom = -7000; sh.near = 100; sh.far = 30000; sun.shadow.bias = -0.0004;
   sc.add(sun);
   const fill = new THREE.DirectionalLight(0xdfe8ff, 0.2); fill.position.set(6000, 3000, -5000); sc.add(fill);
@@ -10636,8 +10683,9 @@ function surfX(v, y, z, front) { const F = hullField(v); for (let d = 0; d < v.L
 function surfY(v, x, z) { const F = hullField(v); for (let y = v.H + 20; y > 0; y -= 4) if (F.f(x, y, z) < 0) return y; return 0; }
 function surfZ(v, x, y) { const F = hullField(v); for (let z = v.W / 2 + 20; z > 0; z -= 4) if (F.body(x, y, z) < 0) return z; return v.W / 2; }
 function wheelGroup(r, w) {
+  const col = V().rim && T3.opts.wheel === 'alu' ? V().rim : T3.opts.wheel;
   const g = new THREE.Group(), std = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide, envMapIntensity: 0.8 });
-  const rim = std({ alu: 0xc9ced6, gold: 0xc99a25, black: 0x1b1c1f, white: 0xf0f0f0 }[T3.opts.wheel] || 0xc9ced6, 0.32, T3.opts.wheel === 'white' ? 0 : 0.55), dk = std(0x17181a, 0.7, 0.3);
+  const rim = std({ alu: 0xc9ced6, gold: 0xc99a25, black: 0x1b1c1f, white: 0xd2d4d6 }[col] || 0xc9ced6, 0.32, col === 'white' ? 0 : 0.55), dk = std(0x17181a, 0.7, 0.3);
   const lathe = (pts, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 56), mat); m.rotation.x = Math.PI / 2; m.castShadow = true; g.add(m); return m; };
   const R = r * 0.68, h = w / 2, b = Math.min(28, w * 0.16);
   lathe([[R, -h], [r - b, -h], [r - b * .3, -h + b * .3], [r, -h + b], [r, h - b], [r - b * .3, h - b * .3], [r - b, h], [R + 6, h + 3], [R, h - 4]], std(0x121314, 0.92, 0)); // pneu
@@ -10658,9 +10706,9 @@ function build3D() {
   T3.dirty = true; T3.fitDist = Math.max(L, H * 1.7) * 1.12;
   if (MODEL.tris && addModelMeshes(g, v)) return;
   const h = hullMesh(v), geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(h.pos.slice(), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(h.nor, 3)); geo.setAttribute('aDark', new THREE.BufferAttribute(h.dark, 1)); geo.setIndex(h.idx);
+  geo.setAttribute('position', new THREE.BufferAttribute(h.pos.slice(), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(h.nor, 3)); geo.setAttribute('aDark', new THREE.BufferAttribute(h.dark, 1)); const ed = new Float32Array(h.dark.length); for (let i = 0; i < ed.length; i++) ed[i] = h.pos[i * 3 + 1] - topY(v, Math.max(0, Math.min(v.L, v.L / 2 - h.pos[i * 3]))) + 70; geo.setAttribute('aEdge', new THREE.BufferAttribute(ed, 1)); geo.setIndex(h.idx);
   const body = new THREE.Mesh(geo, T3.bodyMat); body.castShadow = true; body.receiveShadow = true; g.add(body);
-  const tw = v.id === 'truck' ? 280 : Math.min(290, W * 0.118);
+  const tw = v.id === 'truck' ? 280 : Math.min(290, W * 0.118) + (v.flare || 0) * .5;
   for (const w of v.wheels) for (const sd of [-1, 1]) {
     const wg = wheelGroup(w.r, tw), z = surfZ(v, w.x, w.r * 2.3) - tw / 2 - 14; if (sd < 0) wg.rotation.y = Math.PI; wg.position.set(X3(w.x), w.r, sd * z); g.add(wg);
   }
@@ -10674,7 +10722,7 @@ function build3D() {
     for (let i = 0; i < 4; i++) { const z = (i - 1.5) * r * 2.35, x = surfX(v, y - r, z, true), a = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .6, 95, 32), black), b = new THREE.Mesh(new THREE.SphereGeometry(r * .9, 28, 12, 0, 6.2832, 0, 1.1), lens);
       a.rotation.z = -Math.PI / 2; a.position.set(X3(x) + 30, y, z); b.rotation.z = -Math.PI / 2; b.scale.y = .35; b.position.set(X3(x) + 62, y, z); a.castShadow = true; g.add(a, b); }
   }
-  if (T3.opts.wing && v.id !== 'truck') { // becquet de toit
+  if ((T3.opts.wing || v.wing) && v.id !== 'truck') { // becquet de toit
     const xw = v.rg[0] + 10, yw = surfY(v, xw, 0), ww = surfZ(v, xw, yw - 90) * 1.8, sh = new THREE.Shape(); sh.moveTo(60, -4); sh.quadraticCurveTo(-80, 34, -250, 30); sh.lineTo(-250, 14); sh.quadraticCurveTo(-90, 8, 60, -26); sh.closePath();
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: ww, bevelEnabled: false }), black); m.position.set(X3(xw), yw, -ww / 2); m.material.side = THREE.DoubleSide; m.castShadow = true; g.add(m);
   }
@@ -10970,13 +11018,13 @@ function layerHoles() {
 /** une "pièce de pose" = un groupe d'objets (motif, texte, logo…) d'une même couleur */
 function layerGroups(L, holes) {
   const map = new Map();
-  for (const o of S.objs) { if (o.layer !== L.id || o.hide) continue; const k = o.gid || o.id; if (!map.has(k)) map.set(k, { name: o.name, rings: [] }); map.get(k).rings.push(...cRings(o)); }
+  for (const o of S.objs) { if (o.layer !== L.id || o.hide) continue; const k = o.gid || o.id; if (!map.has(k)) map.set(k, { name: o.name, deco: String(k).startsWith('dk'), rings: [] }); map.get(k).rings.push(...cRings(o)); }
   const R = REG(), out = [];
   for (const g of map.values()) {
     let rings = g.rings.length ? G.union(g.rings) : []; if (holes && holes[L.id]) rings = G.diff(rings, holes[L.id]);
     const b = G.bbox(rings); if (!b) continue;
     const view = viewAt(b.cx, b.cy, 300); const r = view && R[view];
-    out.push({ name: g.name, rings, view, pos: r ? [b.x0 - r.x, b.y0 - r.y] : [b.x0, b.y0] });
+    out.push({ name: g.name, deco: g.deco, rings, view, pos: r ? [b.x0 - r.x, b.y0 - r.y] : [b.x0, b.y0] });
   }
   return out;
 }
@@ -10991,13 +11039,31 @@ function clusters(rings, gap) {
   const m = new Map(); rings.forEach((r, i) => { const k = f(i); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
   return [...m.values()];
 }
+/** grands éléments séparés d'une même déco : chacun est tourné dans le sens le plus étroit pour économiser le rouleau */
+function splitBig(g) {
+  const sa = r => { let a = 0; for (let i = 0, k = r.length - 1; i < r.length; k = i++) a += r[k][0] * r[i][1] - r[i][0] * r[k][1]; return a; }, sg = Math.sign(g.rings.map(sa).reduce((m, a) => Math.abs(a) > Math.abs(m) ? a : m, 0)), outer = [], holes = [];
+  g.rings.forEach(r => (Math.sign(sa(r)) === sg ? outer : holes).push(r));
+  const big = outer.filter(r => Math.abs(G.area([r])) >= 12000); if (big.length < 2) return null;
+  const set = big.map(r => [r]), ctr = r => { const b = G.bbox([r]); return [b.cx, b.cy]; }; // les petits morceaux restent solidaires du grand le plus proche
+  outer.filter(r => !big.includes(r)).forEach(r => { const c = ctr(r); let k = 0, m = 1e12; big.forEach((q, i) => { for (const p of q) { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < m) { m = d; k = i; } } }); set[k].push(r); });
+  holes.forEach(q => { let k = -1, m = 0; set.forEach((rs, i) => { const n = q.filter(p => inRings([rs[0]], p[0], p[1])).length; if (n > m) { m = n; k = i; } }); if (k >= 0) set[k].push(q); });
+  const usable = EXP.roll - 2 * EXP.margin, R0 = g.view && REG()[g.view], out = [];
+  set.forEach((rs, i) => {
+    let best = null; for (let a = 0; a < 180; a += 5) { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), q = G.xf(rs, [c, s, -s, c, 0, 0]), b = G.bbox(q), sh = Math.min(b.w, b.h), lg = Math.max(b.w, b.h), cost = Math.ceil(sh / usable) * lg * 1000 + sh; if (!best || cost < best.cost - 1) best = { cost, q, a }; }
+    const b0 = G.bbox(rs); out.push(...groupPieces({ name: g.name + ' ' + (i + 1) + '/' + set.length + (best.a ? ' [angle ' + best.a + ']' : ''), rings: best.q, view: g.view, _sub: true, _pos: R0 ? [b0.x0 - R0.x, b0.y0 - R0.y] : [b0.x0, b0.y0] }));
+  });
+  return out;
+}
 function groupPieces(g) {
+  if (EXP.islands && EXP.tile && !g._sub && g.deco && g.rings.length > 1) {
+    const sp = splitBig(g), base = groupPieces(Object.assign({}, g, { _sub: true })), len = ps => packPieces(ps.map(p => Object.assign({}, p))).pageH; return sp && len(sp) < len(base) ? sp : base;
+  }
   const usable = EXP.roll - 2 * EXP.margin, out = [];
   if (EXP.islands && !g._sub && g.rings.length > 1) {
     const cl = clusters(g.rings, EXP.islandGap);
     if (cl.length > 1) { cl.forEach((c, i) => out.push(...groupPieces({ name: g.name + ' ilot ' + (i + 1) + '/' + cl.length, rings: c, view: g.view, _sub: true }))); return out; }
   }
-  const b = G.bbox(g.rings), R0 = g.view && REG()[g.view], pos = R0 ? [b.x0 - R0.x, b.y0 - R0.y] : [b.x0, b.y0];
+  const b = G.bbox(g.rings), R0 = g.view && REG()[g.view], pos = g._pos || (R0 ? [b.x0 - R0.x, b.y0 - R0.y] : [b.x0, b.y0]);
   const where = (g.view ? VIEW_NAMES[g.view] + ' ' : '') + '(' + Math.round(pos[0]) + ',' + Math.round(pos[1]) + ')';
   const rotated = b.w > b.h; const rr = rotated ? rotLong(g.rings, b) : G.xf(g.rings, [1, 0, 0, 1, -b.x0, -b.y0]);
   const w = rotated ? b.h : b.w, hh = rotated ? b.w : b.h;
@@ -11234,15 +11300,17 @@ function applyText() {
 }
 
 /* ---------- panneau gauche ---------- */
-let curStyle = 'griffures', curGen = 'griffures';
+let curStyle = 'diagonale', curGen = 'griffures';
 function buildLeft() {
   // --- Déco auto
   const sl = $('#styleList'); sl.innerHTML = '';
+  const ps = $('#aPal'); if (!ps.options.length) { for (const k in PALETTES) ps.append(h('option', { value: k }, PALETTES[k][0])); ps.onchange = () => buildLeft(); }
+  const pal = ps.value || 'std', jobs = [];
   for (const k in STYLES) {
-    const st = STYLES[k];
-    sl.append(h('div', { class: 'style' + (k === curStyle ? ' on' : ''), onclick: () => { curStyle = k; buildLeft(); } },
-      h('div', { class: 'sname' }, st.name), h('div', { class: 'sdots' }, st.pal.map(p => h('i', { style: 'background:' + p[1] }))), h('div', { class: 'sblurb' }, st.blurb)));
+    const st = STYLES[k], im = h('img', { alt: '', style: 'width:100%;display:block;margin-bottom:6px;border-radius:6px;background:#dfe3e8;aspect-ratio:2.6;object-fit:contain' }); jobs.push([k, im]);
+    sl.append(h('div', { class: 'style' + (k === curStyle ? ' on' : ''), onclick: () => { curStyle = k; $('#styleGo').click(); } }, im, h('div', { class: 'sname' }, st.name), h('div', { class: 'sblurb' }, st.blurb)));
   }
+  const run = buildLeft._run = {}; const next = () => { if (buildLeft._run !== run || !jobs.length) return; const [k, im] = jobs.shift(); try { im.src = stylePreview(k, pal); } catch (e) { console.error('aperçu', k, e); } setTimeout(next, 15); }; setTimeout(next, 60);
   // --- Motifs
   const gl = $('#genList'); gl.innerHTML = '';
   for (const k in GENS) gl.append(h('button', { class: 'gbtn' + (k === curGen ? ' on' : ''), onclick: () => { curGen = k; buildLeft(); }, title: GENS[k].desc }, GENS[k].label));
@@ -11445,7 +11513,7 @@ function startUI() {
   };
 
   $('#styleGo').onclick = () => {
-    const opt = { num: $('#aNum').value, crew: $('#aCrew').value, sponsor: $('#aSponsor').value, company: $('#aCompany').value, sub: $('#aSub').value, seed: parseInt($('#aSeed').value) || 1, clear: $('#aClear').checked, asym: $('#aAsym').checked };
+    const opt = { pal: $('#aPal').value, num: $('#aNum').value, crew: $('#aCrew').value, sponsor: $('#aSponsor').value, company: $('#aCompany').value, sub: $('#aSub').value, seed: parseInt($('#aSeed').value) || 1, clear: $('#aClear').checked, asym: $('#aAsym').checked };
     applyStyle(curStyle, opt); commit(); buildLeft(); fitView(); toast('Déco « ' + STYLES[curStyle].name + ' » générée — modifiez, déplacez, changez les couleurs !');
   };
   $('#aDice').onclick = () => { $('#aSeed').value = Math.floor(Math.random() * 900) + 1; $('#styleGo').click(); };
@@ -11467,8 +11535,8 @@ function startUI() {
   let restored = false;
   try { const sv = localStorage.getItem('rds_autosave'); if (sv && location.search.indexOf('new') < 0) { loadSnap(sv); restored = true; } } catch (e) { }
   const qp = new URLSearchParams(location.search);
-  if (qp.get('veh') && VEHICLES[qp.get('veh')]) { newProject(qp.get('veh')); applyStyle(STYLES[qp.get('style')] ? qp.get('style') : 'griffures', { num: qp.get('num') || '12', crew: qp.get('crew') || 'DUPONT / MARTIN', company: qp.get('company') || 'VOTRE SOCIÉTÉ' }); restored = true; if (STYLES[qp.get('style')]) curStyle = qp.get('style'); }
-  if (!restored) { newProject('hatch'); applyStyle('griffures', { num: '12', crew: 'DUPONT / MARTIN' }); }
+  if (qp.get('veh') && VEHICLES[qp.get('veh')]) { newProject(qp.get('veh')); applyStyle(STYLES[qp.get('style')] ? qp.get('style')   : 'diagonale', { pal: qp.get('pal'), num: qp.get('num') || '12', crew: qp.get('crew') || 'DUPONT / MARTIN', company: qp.get('company') || 'VOTRE SOCIÉTÉ' }); restored = true; if (STYLES[qp.get('style')]) curStyle = qp.get('style'); }
+  if (!restored) { newProject('p106'); applyStyle('diagonale', { num: '12', crew: 'DUPONT / MARTIN' }); }
   commit(); buildLeft();
   setMode(location.hash === '#3d' ? '3d' : 'both');
   setTimeout(() => { fitView(); try { build3D(); } catch (e) { console.error(e); } }, 60);

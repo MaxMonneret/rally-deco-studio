@@ -53,7 +53,7 @@ function cRings(o) { // anneaux affichés / exportés (avec ajustement carrosser
   const view = viewAt(bb.cx, bb.cy, 0) || viewAt(bb.cx, bb.cy, 300);
   if (!view) return w;
   const k = o._wk + o.clip + S.veh + view;
-  if (o._ck !== k) { o._cr = G.inter(w, clipFor(view, o.clip === 'body' ? 'body' : 'noglass')); o._ck = k; o._p = null; }
+  if (o._ck !== k) { o._cr = G.inter(w, clipFor(view, o.clip === 'body' ? 'body' : 'noglass')); if (o.gid && o.gid.startsWith('dk')) o._cr = o._cr.filter(r => Math.abs(G.area([r])) > 300); /* miettes inutilisables à la pose */ o._ck = k; o._p = null; }
   return o._cr;
 }
 function path2d(rings) {
@@ -117,7 +117,7 @@ function drawOver(ctx, view, alpha, tex) {
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.stroke();
   // lignes de portes
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4;
-  for (const l of g.lines) { ctx.beginPath(); ctx.moveTo(l[0][0], l[0][1]); ctx.lineTo(l[1][0], l[1][1]); ctx.stroke(); }
+  for (const l of g.lines) { ctx.beginPath(); l.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
   if (!tex && (view === 'left' || view === 'right')) for (const w of g.wheels) {
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r, 0, 7); ctx.fillStyle = '#16181b'; ctx.fill();
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r * 0.62, 0, 7); ctx.fillStyle = '#9aa0a6'; ctx.fill();
@@ -445,7 +445,7 @@ function toast(msg, ms = 3500) { const t = $('#toast'); t.textContent = msg; t.c
 
 /* ---------- nouveau projet ---------- */
 function newProject(veh, palette) {
-  S.name = 'Ma déco rallye'; S.veh = veh || S.veh; S.objs = []; S.layers = []; S.bgs = []; S.sel = new Set(); _layK = null;
+  S.name = 'Ma déco rallye'; S.veh = veh || S.veh; S.objs = []; S.layers = []; S.bgs = []; S.sel = new Set(); S.paint = '#ffffff'; S.autoPaint = null; _layK = null;
   for (const k in _clipCache) delete _clipCache[k];
   (palette || [['Noir', '#111111'], ['Blanc', '#ffffff'], ['Rouge', '#d71920']]).forEach(p => addLayer(p[0], p[1]));
   H.stack = []; H.idx = -1;

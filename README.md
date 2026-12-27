@@ -26,7 +26,8 @@ Lecture PDF/AI : [pdf.js](https://github.com/mozilla/pdf.js) 3.11.174, licence A
 |---|---|
 | **Planche 5 vues à l'échelle 1:1 (mm)** | côté gauche, côté droit, dessus, face avant, face arrière. 5 gabarits intégrés : citadine rallye, WRC/Rally2, pick-up/4x4, utilitaire, camion 7,5 t |
 | **Vue 3D temps réel** | la déco est plaquée sur une carrosserie 3D (flancs, toit/capot/coffre, faces). Rotation à la souris, vues prédéfinies, capture JPG |
-| **Déco auto « comme un designer »** | 10 styles complets en **aplats superposés, sans dégradé** (pensé plotter monocouche) : *Griffures Rallye*, *Boue & Splash*, *Facettes*, *Racing Stripes + Swoosh*, *Rafale WRC*, *Éclats Lime*, *Topo Gravel*, *Alvéoles Hybrid*, *Rétro Groupe B*, *Éclair Groupe A*, *Bicolore Biseauté*, *Camo Rallye*, *Sobre Groupe N*, *Deux tons Groupe A*, *Damier de toit*, *Courbes Rallye 2*, *Camion / Pro*. Option côtés gauche/droit différents. Les décos auto ne débordent plus sur les vitres. Ajoute ronds de porte, n° de course, équipage, sponsors de bas de caisse, bandeau pare-brise. Bouton 🎲 pour une autre variante |
+| **Déco auto « comme un designer »** | 14 compositions complètes en **aplats superposés, sans dégradé**, tracées sur la carrosserie « dépliée » : les lignes passent du flanc au capot, au toit et au hayon sans rupture. *Diagonale WRC, Lames, Chevrons, Fracture, Vitesse, Héritage, Deux tons, Griffes, Drapeau, Rayons, Sommets, Nez & queue, Sobre Groupe N, Pro / camion*. 13 palettes, vignettes sur le véhicule en cours, variantes, panneau et numéro de porte, n° de toit, équipage, partenaires dont la couleur s'adapte au fond |
+| **Voitures incluses** | Peugeot 106 S16, Citroën Saxo VTS, Renault Clio 2 RS, chacune aussi en **F2000 (kit large)** : ailes élargies, caisse abaissée, becquet, ouïes de capot. Plus gabarits génériques (compacte, WRC, SUV, fourgon, camion). Saxo et Clio sont redessinées d'après les cotes publiques : pour une découpe au millimètre, importez le plan réel |
 | **Calques = couleurs de vinyle** | superposition de couleurs (ordre bas → haut), visibilité, verrouillage, palette de vinyles usuels |
 | **Motifs vectoriels** | griffures, éclaboussures, traces de pneus, flammes, damier dégradé, demi-teintes, facettes low-poly, bandes inclinées, chevrons, lignes de vitesse, swoosh, vagues + formes de base |
 | **Texte → contours** | 7 polices sport/techno intégrées (OFL), espacement, inclinaison, contour/liseré automatique |
@@ -73,7 +74,7 @@ node build.mjs            # assemble src/ + vendor/ + fonts/ -> dist/RallyDecoSt
 node tools/headless-export.mjs hatch griffures exemples/mon_test   # génère les PDF sans navigateur
 ```
 
-`src/` : `geom.js` (Clipper : union/intersection/offset, SVG, vectorisation) · `vehicles.js` (gabarits) · `gens.js` (motifs, texte) · `styles.js` (décos auto) · `app.js` (éditeur 2D) · `view3d.js` (three.js) · `export.js`/`pdf.js` (PDF/SVG/ZIP sans dépendance) · `ui.js`.
+`src/` : `geom.js` (Clipper : union/intersection/offset, SVG, vectorisation) · `vehicles.js` (gabarits) · `gens.js` (motifs, texte) · `cars.js` (Clio, Saxo, versions F2000) · `livery.js` (compositions) · `styles.js` (décos auto) · `app.js` (éditeur 2D) · `view3d.js` (three.js) · `export.js`/`pdf.js` (PDF/SVG/ZIP sans dépendance) · `ui.js`.
 
 Bibliothèques incluses : [js-clipper](https://sourceforge.net/projects/jsclipper/) (Boost), [three.js](https://threejs.org) (MIT), [opentype.js](https://opentype.js.org) (MIT). Polices : Bebas Neue, Russo One, Anton, Racing Sans One, Black Ops One, Audiowide, Bungee (SIL Open Font License, Google Fonts).
 

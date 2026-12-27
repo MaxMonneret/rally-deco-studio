@@ -1,324 +1,67 @@
-/* ===== styles.js : propositions de décos complètes ("décide comme un designer") ===== */
+/* ===== styles.js : application d'une déco complète (composition + numéros, équipage, partenaires lisibles) ===== */
 'use strict';
-const STYLES = {
-  griffures: {
-    name: 'Griffures Rallye', blurb: 'Bloc rouge déchiré par des lames noires – agressif, très « rallye »',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .26, H * .2, L * .74, H * .66, 'griffures', { angle: -14, count: 15, jag: 45 }, [0, 1, 2], { seed: 11 });
-      c.side(0, H * .38, L * .3, H * .42, 'griffures', { angle: 16, count: 9, jag: 55 }, [1, 0, 2], { seed: 12, flip: true });
-      c.topPart(0, 'griffures', { angle: -10, count: 12, jag: 50 }, [0, 1, 2], 'hood', 13);
-      c.topPart(1, 'griffures', { angle: 10, count: 10, jag: 50 }, [1, 0, 2], 'roof', 14);
-      c.topPart(2, 'griffures', { angle: -12, count: 10, jag: 50 }, [0, 1, 2], 'trunk', 15);
-      c.end('front', W * .94, H * .26, 'griffures', { angle: 8, count: 8, jag: 50 }, [0, 1, 2], 16);
-      c.end('rear', W * .94, H * .26, 'griffures', { angle: -8, count: 8, jag: 50 }, [0, 1, 2], 17);
-    }
-  },
-  splash: {
-    name: 'Boue & Splash', blurb: 'Éclaboussures orange + traces de pneus – esprit terre / gravel',
-    pal: [['Orange', '#f47b20'], ['Blanc', '#ffffff'], ['Anthracite', '#3b3f45']], light: 1, dark: 2,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .42, H * .28, L * .56, H * .22, 'pneus', { pitch: 48, band: 2 }, [1], { seed: 21, rot: -22 });
-      c.side(L * .55, H * .35, H * .95, H * .95, 'splash', { spikes: 16, drops: 36 }, [0, 1], { seed: 22 });
-      c.side(0, H * .38, H * .8, H * .8, 'splash', { spikes: 12, drops: 30 }, [0, 1], { seed: 23, flip: true });
-      c.topPart(0, 'splash', { spikes: 14, drops: 30 }, [0, 1], 'hood', 24);
-      c.topPart(1, 'pneus', { pitch: 55, band: 1 }, [1], 'roof', 25, { rot: -90, scaleH: .35 });
-      c.topPart(2, 'splash', { spikes: 14, drops: 30 }, [0, 1], 'trunk', 26);
-      c.end('front', W * .96, H * .3, 'splash', { spikes: 12, drops: 28 }, [0, 1], 27);
-      c.end('rear', W * .96, H * .3, 'splash', { spikes: 12, drops: 28 }, [0, 1], 28);
-    }
-  },
-  facettes: {
-    name: 'Facettes Géométriques', blurb: 'Éclats low-poly anthracite / cyan – look « showcar »',
-    pal: [['Anthracite', '#3b3f45'], ['Cyan', '#00b7c3'], ['Blanc', '#ffffff']], light: 2, dark: 0,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .06, H * .18, L * .94, H * .76, 'facettes', { cell: H * .22, fade: 0 }, [0, 1, 2], { seed: 41, flip: true });
-      c.topPart(0, 'facettes', { cell: 170, fade: 0 }, [0, 1, 2], 'hood', 42, { flip: true });
-      c.topPart(1, 'facettes', { cell: 170, fade: 0 }, [0, 1, 2], 'roof', 43);
-      c.topPart(2, 'facettes', { cell: 170, fade: 0 }, [0, 1, 2], 'trunk', 44);
-      c.end('front', W * .98, H * .3, 'facettes', { cell: 120, fade: 0 }, [0, 1, 2], 45);
-      c.end('rear', W * .98, H * .3, 'facettes', { cell: 120, fade: 0 }, [0, 1, 2], 46);
-    }
-  },
-  racing: {
-    name: 'Racing Stripes + Swoosh', blurb: 'Bandes centrales + traînées latérales bleu/rouge – classique pro',
-    pal: [['Blanc', '#ffffff'], ['Bleu roi', '#1b4fa3'], ['Rouge', '#d71920']], light: 0, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .12, H * .42, L * .88, H * .5, 'swoosh', { curve: 60, thick: 46 }, [1, 2, 0], { seed: 51, flip: false });
-      c.side(L * .55, H * .22, L * .42, H * .5, 'chevrons', { n: 4, thick: 16 }, [2], { seed: 52, flip: true });
-      c.stripes(W, L, [1, 2, 0]);
-      c.end('front', W * .9, H * .12, 'vitesse', { n: 5 }, [1, 2], 53);
-      c.end('rear', W * .9, H * .12, 'vitesse', { n: 5 }, [1, 2], 54);
-    }
-  },
-  rafale: {
-    name: 'Rafale WRC', blurb: 'Bandes obliques franches rouge/noir qui plongent vers l\'avant – look Toyota / Hyundai, aplats nets',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .08, H * .12, L * .84, H * .8, 'rafale', { n: 8, angle: 36, gap: 28 }, [0, 1], { seed: 71, flip: true });
-      c.side(0, H * .45, L * .22, H * .45, 'rafale', { n: 3, angle: 48, gap: 40 }, [1, 0], { seed: 72 });
-      c.topPart(0, 'rafale', { n: 5, angle: 40, gap: 34 }, [0, 1], 'hood', 73);
-      c.topPart(1, 'rafale', { n: 4, angle: 40, gap: 40 }, [1, 0], 'roof', 74);
-      c.topPart(2, 'rafale', { n: 5, angle: 40, gap: 34 }, [0, 1], 'trunk', 75, { flip: true });
-      c.end('front', W * .94, H * .24, 'rafale', { n: 6, angle: 40, gap: 30 }, [0, 1], 76);
-      c.end('rear', W * .94, H * .24, 'rafale', { n: 6, angle: 40, gap: 30 }, [0, 1], 77);
-    }
-  },
-  eclats: {
-    name: 'Éclats Lime', blurb: 'Grandes lames angulaires imbriquées vert lime / noir – showcar agressif, 100 % aplats',
-    pal: [['Vert lime', '#a5d600'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .04, H * .15, L * .92, H * .78, 'eclats', { n: 10, angle: -16, size: 60 }, [0, 1, 2], { seed: 81, flip: true });
-      c.topPart(0, 'eclats', { n: 6, angle: -10, size: 70 }, [0, 1, 2], 'hood', 82);
-      c.topPart(1, 'eclats', { n: 5, angle: 12, size: 70 }, [1, 0, 2], 'roof', 83);
-      c.topPart(2, 'eclats', { n: 6, angle: -10, size: 70 }, [0, 1, 2], 'trunk', 84);
-      c.end('front', W * .96, H * .26, 'eclats', { n: 6, angle: 8, size: 60 }, [0, 1, 2], 85);
-      c.end('rear', W * .96, H * .26, 'eclats', { n: 6, angle: -8, size: 60 }, [0, 1, 2], 86);
-    }
-  },
-  topo: {
-    name: 'Topo Gravel', blurb: 'Courbes de niveau vert forêt / noir – esprit rallye nature, traits épais',
-    pal: [['Vert forêt', '#1f6b3a'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .06, H * .14, L * .88, H * .8, 'topo', { lines: 8, width: 14, blobs: 3 }, [0, 1], { seed: 91 });
-      c.topPart(0, 'topo', { lines: 6, width: 14, blobs: 2 }, [0, 1], 'hood', 92);
-      c.topPart(1, 'topo', { lines: 5, width: 14, blobs: 2 }, [1, 0], 'roof', 93);
-      c.topPart(2, 'topo', { lines: 6, width: 14, blobs: 2 }, [0, 1], 'trunk', 94);
-      c.end('front', W * .96, H * .28, 'topo', { lines: 5, width: 12, blobs: 2 }, [0, 1], 95);
-      c.end('rear', W * .96, H * .28, 'topo', { lines: 5, width: 12, blobs: 2 }, [0, 1], 96);
-    }
-  },
-  hex: {
-    name: 'Alvéoles Hybrid', blurb: 'Nid d\'abeille cyan / bleu nuit sur l\'arrière du flanc – techno, sans dégradé',
-    pal: [['Cyan', '#00b7c3'], ['Bleu nuit', '#10264f'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .02, H * .16, L * .96, H * .78, 'hex', { cell: Math.round(H * .075), fill: 22 }, [0, 1], { seed: 101, flip: true });
-      c.side(L * .5, H * .5, L * .5, H * .4, 'rafale', { n: 4, angle: 30, gap: 40 }, [1, 0], { seed: 102 });
-      c.topPart(0, 'hex', { cell: 110, fill: 20 }, [0, 1], 'hood', 103, { flip: true });
-      c.topPart(1, 'hex', { cell: 110, fill: 20 }, [1, 0], 'roof', 104);
-      c.topPart(2, 'hex', { cell: 110, fill: 20 }, [0, 1], 'trunk', 105);
-      c.end('front', W * .96, H * .26, 'hex', { cell: 85, fill: 20 }, [0, 1], 106);
-      c.end('rear', W * .96, H * .26, 'hex', { cell: 85, fill: 20 }, [0, 1], 107);
-    }
-  },
-  retro: {
-    name: 'Rétro Groupe B', blurb: 'Faisceau de bandes bleu / rouge avec décrochement sur le flanc, capot et toit – icône des années 80',
-    pal: [['Bleu roi', '#1b4fa3'], ['Rouge', '#d71920'], ['Blanc', '#ffffff']], light: 2, dark: 0,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(-L * .02, H * .3, L * 1.04, H * .55, 'lignes', { n: 4, thick: 8, kink: 46, drop: 22 }, [0, 1, 0], { seed: 111 });
-      c.stripes(W, L, [0, 1, 0]);
-      c.end('front', W * .96, H * .22, 'lignes', { n: 4, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 112);
-      c.end('rear', W * .96, H * .22, 'lignes', { n: 4, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 113);
-    }
-  },
-  eclair: {
-    name: 'Éclair Groupe A', blurb: 'Bande en marches d\'escalier bleu / jaune + liserés sur flancs blancs – esprit 106 / Saxo Gr.A',
-    pal: [['Bleu roi', '#1b4fa3'], ['Jaune', '#ffd400'], ['Blanc', '#ffffff']], light: 2, dark: 0,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(-L * .02, H * .45, L * 1.04, H * .5, 'eclair', { steps: 2, thick: 20, rise: 38 }, [0, 1, 0], { seed: 121 });
-      c.topPart(0, 'eclair', { steps: 1, thick: 24, rise: 30 }, [0, 1, 0], 'hood', 122);
-      c.topPart(2, 'eclair', { steps: 1, thick: 24, rise: 30 }, [0, 1, 0], 'trunk', 123, { flip: true });
-      c.end('front', W * .96, H * .24, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 124);
-      c.end('rear', W * .96, H * .24, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 125);
-    }
-  },
-  bicolore: {
-    name: 'Bicolore Biseauté', blurb: 'Grand bloc jaune à bord angulaire + liserés noirs – esprit Clio Super 1600',
-    pal: [['Jaune', '#ffd400'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, H * .1, L * .62, H * .84, 'bloc', { facets: 2, reach: 85 }, [0, 1, 0], { seed: 131, flip: true });
-      c.topPart(0, 'bloc', { facets: 2, reach: 70 }, [0, 1, 0], 'hood', 132);
-      c.topPart(1, 'bloc', { facets: 1, reach: 60 }, [1, 0, 1], 'roof', 133);
-      c.end('front', W * .96, H * .3, 'bloc', { facets: 2, reach: 70 }, [0, 1, 0], 134);
-      c.end('rear', W * .96, H * .3, 'bloc', { facets: 2, reach: 60 }, [0, 1, 0], 135);
-    }
-  },
-  camo: {
-    name: 'Camo Rallye', blurb: 'Grosses taches orange / bleu / noir superposées – look libre « showcar », aplats simples à peler',
-    pal: [['Orange', '#f47b20'], ['Bleu roi', '#1b4fa3'], ['Noir', '#111111']], light: 2, dark: 2,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .02, H * .12, L * .96, H * .84, 'camo', { n: 20, size: 18 }, [0, 1, 2], { seed: 141 });
-      c.topPart(0, 'camo', { n: 12, size: 22 }, [0, 1, 2], 'hood', 142);
-      c.topPart(1, 'camo', { n: 10, size: 22 }, [1, 2, 0], 'roof', 143);
-      c.topPart(2, 'camo', { n: 12, size: 22 }, [2, 0, 1], 'trunk', 144);
-      c.end('front', W * .96, H * .3, 'camo', { n: 10, size: 22 }, [0, 1, 2], 145);
-      c.end('rear', W * .96, H * .3, 'camo', { n: 10, size: 22 }, [0, 1, 2], 146);
-    }
-  },
-  groupeN: {
-    name: 'Sobre Groupe N', blurb: 'Bandes de bas de caisse + faces, le reste laissé à la couleur d\'origine – sobre, rapide à poser',
-    pal: [['Bleu roi', '#1b4fa3'], ['Rouge', '#d71920'], ['Blanc', '#ffffff']], light: 2, dark: 0,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, H * .8, L, H * .14, 'lignes', { n: 3, thick: 22, kink: 52, drop: 0 }, [0, 1, 0], { seed: 151 });
-      c.side(L * .55, H * .42, L * .45, H * .3, 'rafale', { n: 3, angle: 40, gap: 45 }, [0, 1], { seed: 152 });
-      c.end('front', W * .96, H * .2, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 153);
-      c.end('rear', W * .96, H * .2, 'lignes', { n: 3, thick: 14, kink: 50, drop: 0 }, [0, 1, 0], 154);
-    }
-  },
-  colorblock: {
-    name: 'Color Block WRC', blurb: 'Nez en couleur vive, arrière sombre, flashs blancs aux jonctions – tendance WRC actuelle (gros aplats nets)',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, 0, L * .5, H, 'bloc', { facets: 2, reach: 90 }, [0, 2, 2], { seed: 161, flip: true });
-      c.side(L * .5, 0, L * .5, H, 'bloc', { facets: 2, reach: 90 }, [1, 2, 2], { seed: 162 });
-      c.side(L * .3, H * .5, L * .4, H * .4, 'rafale', { n: 3, angle: 42, gap: 50 }, [2, 2], { seed: 163 });
-      c.topPart(0, 'bloc', { facets: 2, reach: 95 }, [0, 2, 2], 'hood', 164, { flip: true });
-      c.topPart(2, 'bloc', { facets: 2, reach: 95 }, [1, 2, 2], 'trunk', 165);
-      c.end('front', W * .96, H * .3, 'bloc', { facets: 1, reach: 95 }, [0, 2, 2], 166);
-      c.end('rear', W * .96, H * .3, 'bloc', { facets: 1, reach: 95 }, [1, 2, 2], 167);
-    }
-  },
-  deuxtons: {
-    name: 'Deux tons Groupe A', blurb: 'Nez, ailes et toit en couleur, portes blanches avec panneau numéro – look 205 / Saxo F2000',
-    pal: [['Rouge', '#d71920'], ['Noir', '#111111'], ['Blanc', '#ffffff']], light: 2, dark: 1, panel: true,
-    fn(c) {
-      const { L, H, W, v } = c;
-      c.side(0, 0, v.door[0] - 20, H, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], { seed: 171, flip: true });
-      c.side(v.door[2] - 20, 0, L - v.door[2] + 20, H, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], { seed: 172 });
-      c.side(v.door[0], H * .86, v.door[2] - v.door[0], H * .12, 'lignes', { n: 2, thick: 40, kink: 50, drop: 0 }, [0, 1], { seed: 173 });
-      c.topPart(0, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], 'hood', 174);
-      c.topPart(1, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], 'roof', 175);
-      c.end('front', W * .96, H * .3, 'bloc', { facets: 1, reach: 100 }, [0, 2, 2], 176);
-    }
-  },
-  damierax: {
-    name: 'Damier de toit', blurb: 'Toit en damier, diagonale et bandes tricolores qui remontent à l\'arrière – esprit AX GTI',
-    pal: [['Noir', '#111111'], ['Rouge', '#d71920'], ['Blanc', '#ffffff']], light: 2, dark: 0,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(L * .06, H * .62, L * .9, H * .3, 'lignes', { n: 3, thick: 8, kink: 58, drop: -26 }, [0, 1, 0], { seed: 181 });
-      c.topPart(1, 'echiquier', { cell: 52, rows: 5 }, [0], 'roof', 182);
-      c.topPart(0, 'rafale', { n: 2, angle: 38, gap: 35 }, [1, 0], 'hood', 183);
-      c.stripes(W, L, [1, 0, 1]);
-      c.end('front', W * .94, H * .14, 'echiquier', { cell: 36, rows: 2 }, [0], 184);
-      c.end('rear', W * .94, H * .14, 'echiquier', { cell: 36, rows: 2 }, [0], 185);
-    }
-  },
-  swoosh2: {
-    name: 'Courbes Rallye 2', blurb: 'Grand aplat rouge limité par une courbe en S + liserés jaune et noir, capot et toit blancs – esprit C2 R2',
-    pal: [['Rouge', '#d71920'], ['Jaune', '#ffd400'], ['Noir', '#111111']], light: 2, dark: 2,
-    fn(c) {
-      const { L, H, W } = c;
-      c.side(0, H * .1, L, H * .88, 'arc', { amp: 32, gap: 30, thick: 26 }, [0, 1, 2], { seed: 191, flip: true });
-      c.topPart(0, 'arc', { amp: 25, gap: 26, thick: 22 }, [0, 1, 2], 'hood', 192);
-      c.topPart(2, 'arc', { amp: 25, gap: 26, thick: 22 }, [0, 1, 2], 'trunk', 193, { flip: true });
-      c.end('front', W * .96, H * .3, 'arc', { amp: 20, gap: 24, thick: 20 }, [0, 1, 2], 194);
-      c.end('rear', W * .96, H * .3, 'arc', { amp: 20, gap: 24, thick: 20 }, [0, 1, 2], 195);
-    }
-  },
-  camion: {
-    name: 'Camion / Pro (nom de société)', blurb: 'Vagues + gros lettrage société – utilitaires et poids lourds',
-    pal: [['Bleu roi', '#1b4fa3'], ['Blanc', '#ffffff'], ['Orange', '#f47b20']], light: 1, dark: 0,
-    fn(c) {
-      const { L, H, W, v } = c;
-      const big = v.id === 'truck' || v.id === 'van';
-      const x0 = big ? v.door[2] : L * .2;
-      c.side(x0, H * .52, L - x0, H * .4, 'vagues', { amp: 28, waves: 1.6 }, [0, 2, 0], { seed: 61 });
-      c.sideText(x0 + (L - x0) / 2, H * (big ? .32 : .3), c.name || 'VOTRE SOCIÉTÉ', 'Anton', Math.min(H * (big ? .12 : .1), 260), 6, 0, 0);
-      c.sideText(x0 + (L - x0) / 2, H * (big ? .43 : .4), c.sub || 'TRANSPORT · LOGISTIQUE', 'RussoOne', Math.min(H * .05, 110), 8, 0, 2);
-      c.topPart(1, 'bandes', { skew: 0, gap: 30 }, [0, 2, 1], 'roof', 62);
-      c.end('front', W * .9, H * .14, 'vagues', { amp: 30, waves: 1.2 }, [0, 2, 0], 63);
-      c.end('rear', W * .9, H * .2, 'vagues', { amp: 30, waves: 1.2 }, [0, 2, 0], 64);
-    }
-  }
-};
-
+const STYLES = LIVERIES;
 /** évide 'base' à l'endroit de 'top' (réserve) quand 'top' est dans un calque situé SOUS 'base' */
 function punch(base, top) {
   const w = G.diff(wRings(base), wRings(top));
   base.rings = G.xf(w, [1, 0, 0, 1, -base.x, -base.y]); base.sx = base.sy = 1; base.rot = 0; base.fx = false; base._wk = null; base.lb = G.bbox(base.rings) || base.lb;
 }
+const lum = c => { const f = i => { const v = parseInt(c.substr(i, 2), 16) / 255; return v <= .04 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(1) + .7152 * f(3) + .0722 * f(5); };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const inRings = (rs, x, y) => { let c = false; for (const r of rs) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+/** couleur visible en un point de la planche (calque le plus haut), carrosserie sinon */
+function colorAt(objs, x, y) { for (let i = S.layers.length - 1; i >= 0; i--) for (const o of objs) if (o.layer === S.layers[i].id && inRings(cRings(o), x, y)) return S.layers[i].color; return S.paint; }
+
 function applyStyle(key, opt = {}) {
-  const st = STYLES[key], v = V(), R = REG(), { L, H, W } = v;
-  if (opt.clear !== false) { S.objs = []; S.layers = []; st.pal.forEach(p => addLayer(p[0], p[1])); }
-  // calques cibles = ceux dont la couleur ~ celle du style (ou nouveaux)
-  const ids = st.pal.map(p => { let l = S.layers.find(l => l.color.toLowerCase() === p[1].toLowerCase()); if (!l) l = addLayer(p[0], p[1]); return l.id; });
-  const out = [];
-  const seed0 = opt.seed || 1;
-  const hwAt = x => halfWidth(v, x);
-  const regs = { // zones de la vue du dessus (coordonnées locales)
-    hood: { y0: 20, y1: v.ws[0] + 40 }, roof: { y0: v.ws[1] - 60, y1: v.rg[0] + 60 }, trunk: { y0: v.rg[1] - 40, y1: L - 20 }
-  };
-  const c = {
-    v, L, H, W, name: opt.company, sub: opt.sub,
-    side(lx, ly, lw, lh, gen, params, tiers, o = {}) {
-      const rot = o.rot || 0, flip = !!o.flip;
-      for (const sd of ['left', 'right']) {
-        const seed = (o.seed || 1) + seed0 * 100 + (opt.asym && sd === 'right' ? 57 : 0);
-        const lcx = lx + lw / 2, lcy = ly + lh / 2; const r = R[sd];
-        const place = sd === 'left' ? { x: r.x + lcx, y: r.y + lcy, rot, fx: flip } : { x: r.x + (L - lcx), y: r.y + lcy, rot: -rot, fx: !flip };
-        out.push(...genGroup(gen, params, seed, lw, lh, tiers.map(i => ids[i]), place, 'noglass', STYLES[key].name));
-      }
-    },
-    sideText(lx, ly, str, font, size, track, skew, layerIdx) {
-      for (const sd of ['left', 'right']) {
-        const r = R[sd]; const x = sd === 'left' ? r.x + lx : r.x + (L - lx);
-        const t = textObj(str, font, size, track, skew, 'center', ids[layerIdx], { x, y: r.y + ly }); if (t) { t.clip = 'noglass'; out.push(t); }
-      }
-    },
-    topPart(tierShift, gen, params, tiers, zone, seed, o = {}) {
-      const z = regs[zone]; if (!z || z.y1 - z.y0 < 120) return;
-      const r = R.top, len = z.y1 - z.y0, wid = Math.min(W * .96, 2 * hwAt((z.y0 + z.y1) / 2) * .98);
-      const rot = o.rot ?? -90, wScale = o.scaleH || 1;
-      const place = { x: r.x + W / 2, y: r.y + (z.y0 + z.y1) / 2, rot, fx: !!o.flip };
-      out.push(...genGroup(gen, params, seed + seed0 * 100, len, wid * wScale, tiers.map(i => ids[i]), place, 'noglass', STYLES[key].name));
-    },
-    stripes(w, l, tiers) { // bandes centrales (dessus)
-      const r = R.top, sw = W * .38;
-      const place = { x: r.x + W / 2, y: r.y + l / 2, rot: 0 };
-      out.push(...genGroup('bandes', { skew: 0, gap: 28 }, 5, sw, l * .995, tiers.map(i => ids[i]), place, 'noglass', 'Bandes racing'));
-    },
-    end(view, w, h, gen, params, tiers, seed) {
-      const r = R[view]; const place = { x: r.x + W / 2, y: r.y + H - Math.max(v.frontBot, 300) - h * .35 };
-      out.push(...genGroup(gen, params, seed + seed0 * 100, w, h, tiers.map(i => ids[i]), place, 'noglass', STYLES[key].name));
-    }
-  };
-  st.fn(c);
-  // ---- accessoires communs : ronds de porte, noms, bandeau pare-brise, sponsors ----
-  const light = ids[st.light], dark = ids[st.dark], num = opt.num || '12';
-  const dd = Math.min(v.id === 'truck' ? 640 : 380, (v.belt - v.clear) * .55);
-  const rcx = (v.door[0] + v.door[1]) / 2, rcy = H - (v.belt + v.clear) / 2 + 10;
+  const st = STYLES[key], v = V(), R = REG(), { L, H, W } = v, P = PALETTES[opt.pal] || PALETTES.std;
+  const pal = st.pal.map((p, i) => P[1] && P[1][i] ? [COLOR_NAME[P[1][i]] || 'Couleur ' + (i + 1), P[1][i]] : p);
+  if (P[2]) { S.paint = P[2]; S.autoPaint = P[2]; } else if (S.autoPaint && S.paint === S.autoPaint) { S.paint = '#ffffff'; S.autoPaint = null; }
+  if (opt.clear !== false) { S.objs = []; S.layers = []; }
+  const lay = p => { const l = S.layers.find(q => q.color.toLowerCase() === p[1].toLowerCase()); return (l || addLayer(p[0], p[1])); };
+  const ids = pal.map(p => lay(p).id), all = () => S.layers, out = [];
+  // une teinte claire et une teinte sombre sont toujours disponibles pour les textes
+  if (!pal.some(p => lum(p[1]) > .6)) ids.push(lay(['Blanc', '#ffffff']).id); if (!pal.some(p => lum(p[1]) < .12)) ids.push(lay(['Noir', '#111111']).id);
+  const mine = all().filter(l => ids.includes(l.id)), light = mine.reduce((a, b) => lum(b.color) > lum(a.color) ? b : a), dark = mine.reduce((a, b) => lum(b.color) < lum(a.color) ? b : a);
+  const idx = id => S.layers.findIndex(l => l.id === id);
+  /** pose un texte / panneau : évide les couleurs situées au-dessus de lui */
+  const seat = o => { const b = G.bbox(wRings(o)); if (!b) return; for (const q of out) if (idx(q.layer) > idx(o.layer)) { const c = G.bbox(wRings(q)); if (c && c.x0 < b.x1 && c.x1 > b.x0 && c.y0 < b.y1 && c.y1 > b.y0) punch(q, o); } out.push(o); };
+  /** meilleure couleur de texte pour une zone, d'après ce qu'il y a dessous */
+  const legible = (x0, y, x1) => { const under = []; for (let i = 0; i <= 8; i++) under.push(colorAt(out, x0 + (x1 - x0) * i / 8, y)); return mine.map(l => [Math.min(...under.map(u => contrast(l.color, u))), l]).sort((a, b) => b[0] - a[0])[0]; };
+  const push = (view, rings, tier, name) => { if (rings.length) out.push(cobj(name, rings, ids[tier], { clip: 'noglass', gid: 'dk' + view + tier })); };
+  const seed = (opt.seed || 1), mk = sd => Object.assign(unwrap(v, R, sd ? (view, r, t, n) => { if (view === sd) push(view, r, t, n); } : push), { v, L, H, W, F: v.wheels[0].x, B: v.wheels[1].x, sill: v.clear, belt: v.belt, D0: v.door[0], D1: v.door[1], D2: v.door[2], ws0: v.ws[0], ws1: v.ws[1], rg0: v.rg[0], rg1: v.rg[1], name: opt.company, sub: opt.sub,
+    sideText(x, y, str, font, size, track, skew, tier, maxW) { for (const s of ['left', 'right']) { const t = textObj(str, font, size, track, skew, 'center', ids[tier], { x: s === 'left' ? R[s].x + x : R[s].x + L - x, y: R[s].y + y }); if (!t) continue; const b = G.bbox(t.rings); if (maxW && b.w > maxW) t.sx = t.sy = maxW / b.w; const w = (b.w * t.sx) / 2, best = legible(t.x - w, t.y, t.x + w); t.layer = best[1].id; t.clip = 'noglass'; seat(t); } } });
+  if (opt.asym) { // côté droit : variante différente (graine décalée)
+    st.fn(Object.assign(mk(), {}), rng(seed * 97 + 5)); for (let i = out.length - 1; i >= 0; i--) if (out[i].gid && out[i].gid.startsWith('dkright')) out.splice(i, 1); const c2 = mk('right'), D = c2.D1; c2.D1 = D + 170; c2.D0 += 90; st.fn(c2, rng(seed * 97 + 61));
+  } else { const c = mk(); if (seed > 1) { const q = rng(seed * 31); c.D0 += q.range(-140, 160); c.D1 += q.range(-220, 220); c.sill += q.range(-20, 50); } st.fn(c, rng(seed * 97 + 5)); }
+
+  // ---- numéros, équipage, partenaires ----
+  const num = String(opt.num || '12'), crew = opt.crew || 'PILOTE / COPILOTE', w0 = Object.assign({ ar: v.wheels[0].r * 1.2 }, v.wheels[0]), onW = v.door[1] < w0.x + w0.ar + 350, zb = onW ? w0.r + w0.ar + 40 : v.clear, dgl = viewGeom(v, 'left').glass.map(q => G.bbox([q])).filter(b => b.x0 < v.door[1] && b.x1 > v.door[0]), zt = onW && dgl.length ? H - Math.max(...dgl.map(b => b.y1)) - 20 : v.belt, dd = Math.min(440, Math.max(220, zt - zb) * (onW ? .86 : .66)), rcx = onW ? (v.door[0] + v.door[1]) / 2 : (Math.max(v.door[0], w0.x + w0.ar + 60) + v.door[1]) / 2, rcy = H - (zt + zb) / 2 - (onW ? 0 : 12);
   for (const sd of ['left', 'right']) {
-    const r = R[sd], x = sd === 'left' ? r.x + rcx : r.x + (L - rcx), y = r.y + rcy;
-    const disc = st.panel ? cobj('Panneau de porte', [G.roundRect(x - dd * .7, y - dd * .48, dd * 1.4, dd * .96, dd * .09)], light) : shapeObj('ellipse', dd, dd, light, { x, y }); disc.name = st.panel ? 'Panneau de porte' : 'Rond de porte'; disc.gid = 'rd' + sd;
-    const t = textObj(String(num), 'Anton', dd * .5, 0, 0, 'center', dark, { x, y });
-    if (t) { t.gid = disc.gid; t.name = 'N° ' + num; if (S.layers.findIndex(l => l.id === dark) < S.layers.findIndex(l => l.id === light)) punch(disc, t); out.push(disc, t); }
-    // nom équipage sur vitre arrière latérale (bandeau bas de vitre)
-    const crew = opt.crew || 'PILOTE / COPILOTE';
-    const gx = (v.door[1] + v.door[2]) / 2 + 100; const nt = textObj(crew, 'RussoOne', Math.max(34, (v.belt - v.clear) * .075), 3, 8, 'center', light, { x: sd === 'left' ? r.x + gx : r.x + (L - gx), y: r.y + H - v.belt - 70 });
-    if (nt) { nt.name = 'Équipage'; out.push(nt); }
-    // sponsors bas de caisse
-    const x0 = v.wheels[0].x + v.wheels[0].r + 90, x1 = v.wheels[1].x - v.wheels[1].r - 90;
-    const sp = textObj(opt.sponsor || 'PARTENAIRE 1  ·  PARTENAIRE 2  ·  PARTENAIRE 3', 'BebasNeue', Math.max(36, (v.belt - v.clear) * .07), 5, 0, 'center', dark, { x: sd === 'left' ? r.x + (x0 + x1) / 2 : r.x + (L - (x0 + x1) / 2), y: r.y + H - v.clear - 105 });
-    if (sp) { const bb = G.bbox(sp.rings); if (bb.w > x1 - x0) { sp.sx = sp.sy = (x1 - x0) / bb.w; } sp.name = 'Sponsors bas de caisse'; sp.clip = 'noglass'; out.push(sp); }
+    const r = R[sd], X = q => sd === 'left' ? r.x + q : r.x + L - q, x = X(rcx), y = r.y + rcy;
+    const disc = cobj(st.panel ? 'Panneau de porte' : 'Rond de porte', [st.panel ? G.roundRect(x - dd * .62, y - dd * .5, dd * 1.24, dd, dd * .06) : G.circle(x, y, dd / 2, 80)], light.id, { clip: 'noglass', gid: 'rd' + sd }); seat(disc);
+    const t = textObj(num, 'Anton', dd * (st.panel ? .66 : .5), 0, 0, 'center', dark.id, { x, y }); if (t) { const b = G.bbox(t.rings), mx = dd * (st.panel ? 1.08 : .78); if (b.w > mx) t.sx = t.sy = mx / b.w; t.gid = disc.gid; t.name = 'N° ' + num; seat(t); }
+    const gl = viewGeom(v, sd).glass.map(q => G.bbox([q])).filter(b => b.w > L * .1 && (sd === 'left' ? b.cx : L - b.cx) > v.door[1] - 60).sort((a, b) => b.w - a.w)[0];
+    if (gl) { const n = textObj(crew, 'RussoOne', Math.max(38, H * .034), 3, 8, 'center', light.id, { x: r.x + gl.cx, y: r.y + gl.y1 - 78 }); if (n) { const b = G.bbox(n.rings); n.sx = n.sy = Math.min(1.25, gl.w * .74 / b.w); n.name = 'Équipage'; out.push(n); } }
+    const x0 = v.wheels[0].x + v.wheels[0].r + 110, x1 = v.wheels[1].x - v.wheels[1].r - 110, sp = textObj(opt.sponsor || 'PARTENAIRE 1   ·   PARTENAIRE 2   ·   PARTENAIRE 3', 'BebasNeue', Math.max(42, (v.belt - v.clear) * .085), 4, 0, 'center', dark.id, { x: X((x0 + x1) / 2), y: r.y + H - v.clear - 88 });
+    if (sp) { const b = G.bbox(sp.rings); if (b.w > x1 - x0) sp.sx = sp.sy = (x1 - x0) / b.w; const q = b.w * sp.sx / 2, best = legible(sp.x - q, sp.y, sp.x + q); sp.layer = best[1].id; sp.name = 'Partenaires bas de caisse'; sp.clip = 'noglass';
+      if (best[0] < 2.6) { const hh = b.h * sp.sy / 2 + 16, k = 14, plate = cobj('Bandeau partenaires', [[[sp.x - q - 30, sp.y + hh], [sp.x - q - 30 + k, sp.y - hh], [sp.x + q + 30, sp.y - hh], [sp.x + q + 30 - k, sp.y + hh]]], light.id, { clip: 'noglass', gid: 'pt' + sd }); seat(plate); sp.layer = dark.id; sp.gid = 'pt' + sd; } seat(sp); }
   }
-  // numéro sur le toit
-  if (v.rg[0] - v.ws[1] > 300) {
-    const r = R.top, y = (v.ws[1] + v.rg[0]) / 2;
-    const rn = textObj(String(num), 'Anton', Math.min(W * .34, (v.rg[0] - v.ws[1]) * .4), 0, 0, 'center', dark, { x: r.x + W / 2, y: r.y + y });
-    if (rn) { rn.rot = -90; rn.name = 'N° toit'; out.push(rn); }
+  if (v.rg[0] - v.ws[1] > 300 && !st.noRoof) { // n° de toit : liseré de contraste, lisible sur n'importe quel fond
+    const r = R.top, y = r.y + v.ws[1] + (v.rg[0] - v.ws[1]) * .42, x = r.x + W / 2, t = textObj(num, 'Anton', Math.min(W * .30, (v.rg[0] - v.ws[1]) * .36), 0, 0, 'center', dark.id, { x, y });
+    if (t) { t.rot = -90; const best = legible(x, y - 150, x), c = lum(best[1].color) > .35 ? light : dark, inv = c === light ? dark : light; t.layer = c.id; t.name = 'N° toit'; t.gid = 'nt'; const halo = cobj('Liseré n° toit', G.offset(wRings(t), 20), inv.id, { gid: 'nt' }); seat(halo); seat(t); }
   }
-  // bandeau pare-brise
-  if (v.ws[1] - v.ws[0] > 200) {
-    const r = R.top, ybn = v.ws[0] + 150, bw = hwAt(ybn) * 2 * .8, bh = 150;
-    const bar = makeObj({ name: 'Bandeau pare-brise', rings: G.center([G.rect(0, 0, bw, bh)]).rings, layer: dark, x: r.x + W / 2, y: r.y + ybn, clip: 'none', gid: 'bn' });
-    const bt = textObj((opt.crew || 'PILOTE / COPILOTE'), 'RacingSansOne', 90, 4, 0, 'center', light, { x: r.x + W / 2, y: r.y + ybn });
-    if (bt) { const bb = G.bbox(bt.rings); if (bb.w > bw * .92) { bt.sx = bt.sy = bw * .92 / bb.w; } bt.rot = 180; bt.gid = 'bn'; if (S.layers.findIndex(l => l.id === light) < S.layers.findIndex(l => l.id === dark)) punch(bar, bt); out.push(bar, bt); }
+  if (v.ws[1] - v.ws[0] > 200) { // bandeau pare-soleil : suit le haut du pare-brise
+    const r = R.top, gl = viewGeom(v, 'top').glass.filter(q => { const b = G.bbox([q]); return b.w > W * .4 && b.cy < L * .6; }), strip = G.inter(gl, [G.rect(0, v.ws[1] - 190, W, 260)]);
+    if (strip.length) { const bar = cobj('Bandeau pare-soleil', G.xf(strip, [1, 0, 0, 1, r.x, r.y]), ids[0], { gid: 'bn' }), b = G.bbox(wRings(bar)); out.push(bar); const c = contrast(light.color, pal[0][1]) > contrast(dark.color, pal[0][1]) ? light : dark, t = textObj(crew, 'RussoOne', 74, 4, 0, 'center', c.id, { x: r.x + W / 2, y: b.y0 + 72 }); if (t) { const q = G.bbox(t.rings); t.sx = t.sy = Math.min(1, b.w * .72 / q.w); t.rot = 180; t.gid = 'bn'; t.name = 'Bandeau équipage'; seat(t); } }
   }
-  S.objs.push(...out);
-  S.sel = new Set();
+  S.objs.push(...out.filter(o => o.rings.length)); S.sel = new Set();
+}
+
+/* ---------- vignettes des styles (sur le véhicule en cours) ---------- */
+const _prev = {};
+function stylePreview(key, pal) {
+  const k = S.veh + (S.veh === 'plan' ? VEHICLES.plan.name : '') + '|' + pal + '|' + key; if (_prev[k]) return _prev[k];
+  const keep = { objs: S.objs, layers: S.layers, sel: S.sel, paint: S.paint, autoPaint: S.autoPaint }, c = document.createElement('canvas'), r = REG().left, w = 440, kx = w / (r.w + 60); c.width = w; c.height = Math.round((r.h + 50) * kx); const x = c.getContext('2d');
+  try { S.objs = []; S.layers = []; S.paint = '#ffffff'; applyStyle(key, { num: '12', pal }); x.scale(kx, kx); x.translate(30, 25); drawBase(x, 'left', { lw: 8 }); x.save(); x.translate(-r.x, -r.y); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); drawObjs(x); x.restore(); drawOver(x, 'left', .82); } finally { Object.assign(S, keep); }
+  return (_prev[k] = c.toDataURL('image/png'));
 }

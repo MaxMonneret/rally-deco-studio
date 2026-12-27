@@ -7,7 +7,7 @@ const vendors = ['vendor/clipper.js', 'vendor/three.min.js', 'vendor/OrbitContro
 const fonts = {};
 for (const f of fs.readdirSync(path.join(root, 'fonts')).filter(f => f.endsWith('.ttf'))) fonts[f.replace('.ttf', '')] = fs.readFileSync(path.join(root, 'fonts', f)).toString('base64');
 const fontJs = 'const FONT_DATA=' + JSON.stringify(fonts) + ';';
-const srcs = ['geom', 'vehicles', 'gens', 'pdf', 'app', 'styles', 'kit', 'hull3d', 'model3d', 'view3d', 'planimport', 'export', 'ui'].map(n => '/* ---- ' + n + '.js ---- */\n' + rd('src/' + n + '.js')).join('\n');
+const srcs = ['geom', 'vehicles', 'cars', 'gens', 'pdf', 'app', 'livery', 'kit', 'styles', 'hull3d', 'model3d', 'view3d', 'planimport', 'export', 'ui'].map(n => '/* ---- ' + n + '.js ---- */\n' + rd('src/' + n + '.js')).join('\n');
 const js = (vendors + '\n' + fontJs + '\n' + srcs).replace(/<\/script>/gi, '<\\/script>');
 const esc = t => t.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const pdfjs = `<script type="text/plain" id="pdfjs-main">${esc(rd('vendor/pdf.min.js'))}</script>\n<script type="text/plain" id="pdfjs-worker">${esc(rd('vendor/pdf.worker.min.js'))}</script>`;

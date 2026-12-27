@@ -30,13 +30,13 @@ function layerHoles() {
 /** une "pièce de pose" = un groupe d'objets (motif, texte, logo…) d'une même couleur */
 function layerGroups(L, holes) {
   const map = new Map();
-  for (const o of S.objs) { if (o.layer !== L.id || o.hide) continue; const k = o.gid || o.id; if (!map.has(k)) map.set(k, { name: o.name, rings: [] }); map.get(k).rings.push(...cRings(o)); }
+  for (const o of S.objs) { if (o.layer !== L.id || o.hide) continue; const k = o.gid || o.id; if (!map.has(k)) map.set(k, { name: o.name, deco: String(k).startsWith('dk'), rings: [] }); map.get(k).rings.push(...cRings(o)); }
   const R = REG(), out = [];
   for (const g of map.values()) {
     let rings = g.rings.length ? G.union(g.rings) : []; if (holes && holes[L.id]) rings = G.diff(rings, holes[L.id]);
     const b = G.bbox(rings); if (!b) continue;
     const view = viewAt(b.cx, b.cy, 300); const r = view && R[view];
-    out.push({ name: g.name, rings, view, pos: r ? [b.x0 - r.x, b.y0 - r.y] : [b.x0, b.y0] });
+    out.push({ name: g.name, deco: g.deco, rings, view, pos: r ? [b.x0 - r.x, b.y0 - r.y] : [b.x0, b.y0] });
   }
   return out;
 }
@@ -51,13 +51,31 @@ function clusters(rings, gap) {
   const m = new Map(); rings.forEach((r, i) => { const k = f(i); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
   return [...m.values()];
 }
+/** grands éléments séparés d'une même déco : chacun est tourné dans le sens le plus étroit pour économiser le rouleau */
+function splitBig(g) {
+  const sa = r => { let a = 0; for (let i = 0, k = r.length - 1; i < r.length; k = i++) a += r[k][0] * r[i][1] - r[i][0] * r[k][1]; return a; }, sg = Math.sign(g.rings.map(sa).reduce((m, a) => Math.abs(a) > Math.abs(m) ? a : m, 0)), outer = [], holes = [];
+  g.rings.forEach(r => (Math.sign(sa(r)) === sg ? outer : holes).push(r));
+  const big = outer.filter(r => Math.abs(G.area([r])) >= 12000); if (big.length < 2) return null;
+  const set = big.map(r => [r]), ctr = r => { const b = G.bbox([r]); return [b.cx, b.cy]; }; // les petits morceaux restent solidaires du grand le plus proche
+  outer.filter(r => !big.includes(r)).forEach(r => { const c = ctr(r); let k = 0, m = 1e12; big.forEach((q, i) => { for (const p of q) { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < m) { m = d; k = i; } } }); set[k].push(r); });
+  holes.forEach(q => { let k = -1, m = 0; set.forEach((rs, i) => { const n = q.filter(p => inRings([rs[0]], p[0], p[1])).length; if (n > m) { m = n; k = i; } }); if (k >= 0) set[k].push(q); });
+  const usable = EXP.roll - 2 * EXP.margin, R0 = g.view && REG()[g.view], out = [];
+  set.forEach((rs, i) => {
+    let best = null; for (let a = 0; a < 180; a += 5) { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), q = G.xf(rs, [c, s, -s, c, 0, 0]), b = G.bbox(q), sh = Math.min(b.w, b.h), lg = Math.max(b.w, b.h), cost = Math.ceil(sh / usable) * lg * 1000 + sh; if (!best || cost < best.cost - 1) best = { cost, q, a }; }
+    const b0 = G.bbox(rs); out.push(...groupPieces({ name: g.name + ' ' + (i + 1) + '/' + set.length + (best.a ? ' [angle ' + best.a + ']' : ''), rings: best.q, view: g.view, _sub: true, _pos: R0 ? [b0.x0 - R0.x, b0.y0 - R0.y] : [b0.x0, b0.y0] }));
+  });
+  return out;
+}
 function groupPieces(g) {
+  if (EXP.islands && EXP.tile && !g._sub && g.deco && g.rings.length > 1) {
+    const sp = splitBig(g), base = groupPieces(Object.assign({}, g, { _sub: true })), len = ps => packPieces(ps.map(p => Object.assign({}, p))).pageH; return sp && len(sp) < len(base) ? sp : base;
+  }
   const usable = EXP.roll - 2 * EXP.margin, out = [];
   if (EXP.islands && !g._sub && g.rings.length > 1) {
     const cl = clusters(g.rings, EXP.islandGap);
     if (cl.length > 1) { cl.forEach((c, i) => out.push(...groupPieces({ name: g.name + ' ilot ' + (i + 1) + '/' + cl.length, rings: c, view: g.view, _sub: true }))); return out; }
   }
-  const b = G.bbox(g.rings), R0 = g.view && REG()[g.view], pos = R0 ? [b.x0 - R0.x, b.y0 - R0.y] : [b.x0, b.y0];
+  const b = G.bbox(g.rings), R0 = g.view && REG()[g.view], pos = g._pos || (R0 ? [b.x0 - R0.x, b.y0 - R0.y] : [b.x0, b.y0]);
   const where = (g.view ? VIEW_NAMES[g.view] + ' ' : '') + '(' + Math.round(pos[0]) + ',' + Math.round(pos[1]) + ')';
   const rotated = b.w > b.h; const rr = rotated ? rotLong(g.rings, b) : G.xf(g.rings, [1, 0, 0, 1, -b.x0, -b.y0]);
   const w = rotated ? b.h : b.w, hh = rotated ? b.w : b.h;

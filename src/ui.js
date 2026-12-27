@@ -111,15 +111,17 @@ function applyText() {
 }
 
 /* ---------- panneau gauche ---------- */
-let curStyle = 'griffures', curGen = 'griffures';
+let curStyle = 'diagonale', curGen = 'griffures';
 function buildLeft() {
   // --- Déco auto
   const sl = $('#styleList'); sl.innerHTML = '';
+  const ps = $('#aPal'); if (!ps.options.length) { for (const k in PALETTES) ps.append(h('option', { value: k }, PALETTES[k][0])); ps.onchange = () => buildLeft(); }
+  const pal = ps.value || 'std', jobs = [];
   for (const k in STYLES) {
-    const st = STYLES[k];
-    sl.append(h('div', { class: 'style' + (k === curStyle ? ' on' : ''), onclick: () => { curStyle = k; buildLeft(); } },
-      h('div', { class: 'sname' }, st.name), h('div', { class: 'sdots' }, st.pal.map(p => h('i', { style: 'background:' + p[1] }))), h('div', { class: 'sblurb' }, st.blurb)));
+    const st = STYLES[k], im = h('img', { alt: '', style: 'width:100%;display:block;margin-bottom:6px;border-radius:6px;background:#dfe3e8;aspect-ratio:2.6;object-fit:contain' }); jobs.push([k, im]);
+    sl.append(h('div', { class: 'style' + (k === curStyle ? ' on' : ''), onclick: () => { curStyle = k; $('#styleGo').click(); } }, im, h('div', { class: 'sname' }, st.name), h('div', { class: 'sblurb' }, st.blurb)));
   }
+  const run = buildLeft._run = {}; const next = () => { if (buildLeft._run !== run || !jobs.length) return; const [k, im] = jobs.shift(); try { im.src = stylePreview(k, pal); } catch (e) { console.error('aperçu', k, e); } setTimeout(next, 15); }; setTimeout(next, 60);
   // --- Motifs
   const gl = $('#genList'); gl.innerHTML = '';
   for (const k in GENS) gl.append(h('button', { class: 'gbtn' + (k === curGen ? ' on' : ''), onclick: () => { curGen = k; buildLeft(); }, title: GENS[k].desc }, GENS[k].label));
@@ -322,7 +324,7 @@ function startUI() {
   };
 
   $('#styleGo').onclick = () => {
-    const opt = { num: $('#aNum').value, crew: $('#aCrew').value, sponsor: $('#aSponsor').value, company: $('#aCompany').value, sub: $('#aSub').value, seed: parseInt($('#aSeed').value) || 1, clear: $('#aClear').checked, asym: $('#aAsym').checked };
+    const opt = { pal: $('#aPal').value, num: $('#aNum').value, crew: $('#aCrew').value, sponsor: $('#aSponsor').value, company: $('#aCompany').value, sub: $('#aSub').value, seed: parseInt($('#aSeed').value) || 1, clear: $('#aClear').checked, asym: $('#aAsym').checked };
     applyStyle(curStyle, opt); commit(); buildLeft(); fitView(); toast('Déco « ' + STYLES[curStyle].name + ' » générée — modifiez, déplacez, changez les couleurs !');
   };
   $('#aDice').onclick = () => { $('#aSeed').value = Math.floor(Math.random() * 900) + 1; $('#styleGo').click(); };
@@ -344,8 +346,8 @@ function startUI() {
   let restored = false;
   try { const sv = localStorage.getItem('rds_autosave'); if (sv && location.search.indexOf('new') < 0) { loadSnap(sv); restored = true; } } catch (e) { }
   const qp = new URLSearchParams(location.search);
-  if (qp.get('veh') && VEHICLES[qp.get('veh')]) { newProject(qp.get('veh')); applyStyle(STYLES[qp.get('style')] ? qp.get('style') : 'griffures', { num: qp.get('num') || '12', crew: qp.get('crew') || 'DUPONT / MARTIN', company: qp.get('company') || 'VOTRE SOCIÉTÉ' }); restored = true; if (STYLES[qp.get('style')]) curStyle = qp.get('style'); }
-  if (!restored) { newProject('hatch'); applyStyle('griffures', { num: '12', crew: 'DUPONT / MARTIN' }); }
+  if (qp.get('veh') && VEHICLES[qp.get('veh')]) { newProject(qp.get('veh')); applyStyle(STYLES[qp.get('style')] ? qp.get('style')   : 'diagonale', { pal: qp.get('pal'), num: qp.get('num') || '12', crew: qp.get('crew') || 'DUPONT / MARTIN', company: qp.get('company') || 'VOTRE SOCIÉTÉ' }); restored = true; if (STYLES[qp.get('style')]) curStyle = qp.get('style'); }
+  if (!restored) { newProject('p106'); applyStyle('diagonale', { num: '12', crew: 'DUPONT / MARTIN' }); }
   commit(); buildLeft();
   setMode(location.hash === '#3d' ? '3d' : 'both');
   setTimeout(() => { fitView(); try { build3D(); } catch (e) { console.error(e); } }, 60);

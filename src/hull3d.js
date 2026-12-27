@@ -54,12 +54,12 @@ function hullField(v) {
     const up = sstep(hoodY, v.belt, y), roof = 1 - 0.7 * sstep(v.belt, H, y);
     const xs = x < mid ? Math.min(mid, x) - bowF * t2 * up * roof : x + bowR * t2 * sstep(v.belt - 60, v.belt + 120, y) * roof;
     const ds = dSide(xs, y + crown * t2 * up);
-    const hw = at(P, x) * at(F, y), hx = (at(P, x + 15) * at(F, y) - at(P, x - 15) * at(F, y)) / 30, hy = (at(F, y + 15) - at(F, y - 15)) * at(P, x) / 30;
+    const hw = at(P, x) * at(F, y) + flareAt(v, x, y), hx = (at(P, x + 15) * at(F, y) - at(P, x - 15) * at(F, y)) / 30, hy = (at(F, y + 15) - at(F, y - 15)) * at(P, x) / 30;
     return smax(ds, (az - hw) / Math.sqrt(1 + hx * hx + hy * hy), k);
   };
   const arch = (x, y, z) => { // <0 dans un passage de roue
     let d = 1e9; for (const a of arches) d = Math.min(d, Math.hypot(x - a.x, y - a.y) - a.r);
-    return Math.max(d, hwMax - depth - Math.abs(z));
+    return Math.max(d, hwMax + (v.flare || 0) * .2 - depth - Math.abs(z));
   };
   return (v._hf = { body, arch, f: (x, y, z) => smax(body(x, y, z), -arch(x, y, z), 10), arches, hwMax });
 }
@@ -105,18 +105,18 @@ function projectedMaterial(v) {
   const U = { tL: { value: null }, tR: { value: null }, tT: { value: null }, tF: { value: null }, tB: { value: null }, uDim: { value: new THREE.Vector3(v.L, v.H, v.W) }, uTop: { value: v.id === 'truck' ? 0.8 : 0.62 }, uA0: { value: new THREE.Vector3() }, uA1: { value: new THREE.Vector3() } };
   if (!MODEL.tris) hullField(v).arches.slice(0, 2).forEach((a, i) => U['uA' + i].value.set(v.L / 2 - a.x, a.y, a.r + 5)); // passages de roues : bord net calculé par pixel
   for (const k of ['tL', 'tR', 'tT', 'tF', 'tB']) U[k].value = BLANK_TEX();
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.22, side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.12, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDark; varying float vDark; varying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN0 = normal; vDark = aDark;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDark; attribute float aEdge; varying float vEdge; varying float vDark; varying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN0 = normal; vDark = aDark; vEdge = aEdge;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tL,tR,tT,tF,tB; uniform vec3 uDim; uniform float uTop; uniform vec3 uA0,uA1; float gDark; varying float vDark; varying vec3 vP; varying vec3 vN0; vec4 projCol;
+uniform sampler2D tL,tR,tT,tF,tB; uniform vec3 uDim; uniform float uTop; uniform vec3 uA0,uA1; float gDark; varying float vEdge; varying float vDark; varying vec3 vP; varying vec3 vN0; vec4 projCol;
 vec4 projSample(){ vec3 n = normalize(vN0), a = abs(n); float x = 0.5 - vP.x/uDim.x, y = vP.y/uDim.y, z = vP.z/uDim.z;
   vec4 cT = texture2D(tT, vec2(z+0.5, 1.0-x)), cF = texture2D(tF, vec2(0.5-z, y)), cB = texture2D(tB, vec2(z+0.5, y)), cL = texture2D(tL, vec2(x, y)), cR = texture2D(tR, vec2(1.0-x, y));
-  if (n.y > uTop) return cT;
+  if (n.y > uTop && vEdge >= 0.0) return cT; // sous l'arête de caisse (épaules, montants) : vue de côté
   if (a.x > a.z) return n.x > 0.0 ? cF : cB;
   return n.z < 0.0 ? cL : cR; }`)
-      .replace('#include <map_fragment>', 'projCol = sRGBToLinear(projSample()); gDark = uA0.z > 0.0 ? max(max(smoothstep(uA0.z+1.5, uA0.z-1.5, distance(vP.xy,uA0.xy)), smoothstep(uA1.z+1.5, uA1.z-1.5, distance(vP.xy,uA1.xy))), step(normalize(vN0).y, -0.75)) : vDark; diffuseColor.rgb = mix(projCol.rgb, vec3(0.012), gDark);')
+      .replace('#include <map_fragment>', 'projCol = sRGBToLinear(projSample()); gDark = uA0.z > 0.0 ? max(max(smoothstep(uA0.z+1.5, uA0.z-1.5, distance(vP.xy,uA0.xy)), smoothstep(uA1.z+1.5, uA1.z-1.5, distance(vP.xy,uA1.xy))), smoothstep(-0.55, -0.8, normalize(vN0).y)) : vDark; diffuseColor.rgb = mix(projCol.rgb, vec3(0.012), gDark);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, gDark);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - gDark;');
   };
