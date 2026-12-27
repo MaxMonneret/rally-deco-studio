@@ -108,10 +108,16 @@ function drawBase(ctx, view, o = {}) {
   if (!o.noOutline) { fillRings(ctx, g.body); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = o.lw || 5; ctx.stroke(); }
   ctx.restore();
 }
+/** aperçu 3D : donne du relief aux phares et feux (n'intervient jamais dans les fichiers de découpe) */
+function lensFill(ctx, d) {
+  const T = { '#dfe3e6': ['#7d878f', '#c9d0d5'], '#f3f6f8': ['#ffffff', '#8b959d'], '#8f1319': ['#b51a22', '#5e0b10'] }[d.c]; if (!T || !d.r.length) return d.c;
+  const b = G.bbox([d.r[0]]); if (b.w > 480 && b.h < 140) return '#e6e8e6'; // plaque
+  const g = ctx.createLinearGradient(0, b.y0, 0, b.y1); g.addColorStop(0, T[0]); g.addColorStop(1, T[1]); return g;
+}
 function drawOver(ctx, view, alpha, tex) {
   const v = V(), g = viewGeom(v, view);
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const d of g.det || []) { fillRings(ctx, d.r); ctx.fillStyle = d.c === '#dfe3e6' ? '#c3ccd2' : d.c; ctx.fill('nonzero'); if (!d.n) { ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 5; ctx.stroke(); } }
+  for (const d of g.det || []) { fillRings(ctx, d.r); ctx.fillStyle = tex && v.sil && v.sil.own ? lensFill(ctx, d) : d.c === '#dfe3e6' ? '#c3ccd2' : d.c; ctx.fill('nonzero'); if (!d.n) { ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 5; ctx.stroke(); } }
   // vitres
   fillRings(ctx, g.glass); ctx.fillStyle = `rgba(32,44,56,${alpha})`; ctx.fill('nonzero');
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.stroke();
