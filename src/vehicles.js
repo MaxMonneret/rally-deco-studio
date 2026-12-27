@@ -112,7 +112,7 @@ function silGeom(v, view) {
   if (view === 'left' || view === 'right') {
     const fx = x => view === 'right' ? L - x : x; g.body = [sil.side.map(p => [fx(p[0]), H - p[1]])];
     for (const w of v.wheels) g.wheels.push({ cx: fx(w.x), cy: H - w.r, r: w.r, arch: w.ar || w.r + 35 });
-    v.door.forEach(x => g.lines.push([[fx(x), H - v.belt + 20], [fx(x), H - v.clear - 60]])); return g;
+    if (!sil.own) v.door.forEach(x => g.lines.push([[fx(x), H - v.belt + 20], [fx(x), H - v.clear - 60]])); return g;
   }
   if (view === 'top') { if (!sil.glass.top || !sil.glass.top.length) return null; let pl = v.plan;
     if (v.flare) { pl = []; for (let i = 0; i <= 150; i++) { const x = L * i / 150; pl.push([x, interp(v.plan, x) + flareAt(v, x, v.wheels[0].r)]); } }
@@ -125,6 +125,7 @@ function silGeom(v, view) {
 function viewGeom(v, view) {
   if (!v._vg) v._vg = {};
   if (v._vg[view]) return v._vg[view];
+  if (v.fin) { const f = v.fin; v.fin = null; f(v); }
   if (v.sil) { const s = silGeom(v, view); if (s) return (v._vg[view] = s); }
   const { L, H, W } = v; const g = { body: [], glass: [], dark: [], light: [], wheels: [], lines: [] };
   const flipX = view === 'right';
@@ -241,7 +242,7 @@ function clipRings(v, view, glass) {
     b = G.diff(b, G.union(g.glass));
     // phares, feux, calandre, plaque : jamais recouverts
     const side = view === 'left' || view === 'right', keep = []; for (const d of g.det || []) for (const r of d.r) { const q = G.bbox([r]), e = Math.min(q.cx, v.L - q.cx); if (Math.abs(G.area([r])) > 2500 && (!side || e < v.L * .12)) keep.push(r); }
-    if (g.texDark) keep.push(...g.texDark, ...g.light); if (keep.length) b = G.diff(b, G.union(keep));
+    if (g.texDark) keep.push(...g.texDark, ...g.light); if (keep.length) b = G.diff(b, G.union(keep.map(r => ccw(r))));
   }
   return b;
 }

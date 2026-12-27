@@ -105,7 +105,7 @@ function projectedMaterial(v) {
   const U = { tL: { value: null }, tR: { value: null }, tT: { value: null }, tF: { value: null }, tB: { value: null }, uDim: { value: new THREE.Vector3(v.L, v.H, v.W) }, uTop: { value: v.id === 'truck' ? 0.8 : 0.62 }, uA0: { value: new THREE.Vector3() }, uA1: { value: new THREE.Vector3() } };
   if (!MODEL.tris) hullField(v).arches.slice(0, 2).forEach((a, i) => U['uA' + i].value.set(v.L / 2 - a.x, a.y, a.r + 5)); // passages de roues : bord net calculé par pixel
   for (const k of ['tL', 'tR', 'tT', 'tF', 'tB']) U[k].value = BLANK_TEX();
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.12, side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, reflectivity: 0.18, clearcoat: 0.55, clearcoatRoughness: 0.06, envMapIntensity: 0.3, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDark; attribute float aEdge; varying float vEdge; varying float vDark; varying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN0 = normal; vDark = aDark; vEdge = aEdge;');

@@ -111,12 +111,13 @@ function drawBase(ctx, view, o = {}) {
 function drawOver(ctx, view, alpha, tex) {
   const v = V(), g = viewGeom(v, view);
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const d of g.det || []) { fillRings(ctx, d.r); ctx.fillStyle = d.c === '#dfe3e6' ? '#c3ccd2' : d.c; ctx.fill('nonzero'); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.stroke(); }
+  for (const d of g.det || []) { fillRings(ctx, d.r); ctx.fillStyle = d.c === '#dfe3e6' ? '#c3ccd2' : d.c; ctx.fill('nonzero'); if (!d.n) { ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 5; ctx.stroke(); } }
   // vitres
   fillRings(ctx, g.glass); ctx.fillStyle = `rgba(32,44,56,${alpha})`; ctx.fill('nonzero');
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.stroke();
+  if (v.sil && v.sil.own) { ctx.save(); fillRings(ctx, g.glass); ctx.clip(); ctx.strokeStyle = '#14171a'; ctx.lineWidth = 40; ctx.stroke(); ctx.restore(); } // joint noir des vitres
   // lignes de portes
-  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4;
+  ctx.strokeStyle = v.sil && v.sil.own ? 'rgba(0,0,0,.72)' : 'rgba(0,0,0,.35)'; ctx.lineWidth = v.sil && v.sil.own ? 5 : 4;
   for (const l of g.lines) { ctx.beginPath(); l.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
   if (!tex && (view === 'left' || view === 'right')) for (const w of g.wheels) {
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r, 0, 7); ctx.fillStyle = '#16181b'; ctx.fill();
