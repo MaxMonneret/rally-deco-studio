@@ -10,8 +10,8 @@ function init3D() {
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   const sc = T3.scene = new THREE.Scene(); sc.background = new THREE.Color(0x1b1f26);
   sc.fog = new THREE.Fog(0x1b1f26, 14000, 40000);
-  const cam = T3.camera = new THREE.PerspectiveCamera(32, 1, 100, 80000);
-  const oc = T3.controls = new THREE.OrbitControls(cam, el); oc.enableDamping = true; oc.dampingFactor = 0.08; oc.maxPolarAngle = Math.PI * 0.495; oc.minDistance = 1200; oc.maxDistance = 30000;
+  const cam = T3.camera = new THREE.PerspectiveCamera(32, 1, 200, 200000);
+  const oc = T3.controls = new THREE.OrbitControls(cam, el); oc.enableDamping = true; oc.dampingFactor = 0.08; oc.maxPolarAngle = Math.PI * 0.495; oc.minDistance = 1200; oc.maxDistance = 90000;
   // éclairage
   sc.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 0.7));
   const sun = T3.sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(-5000, 9000, 6000); sun.castShadow = true;
@@ -44,8 +44,10 @@ function loop3D() {
   requestAnimationFrame(loop3D);
   if (S.mode === '2d' || !T3.ready) return;
   if (T3.dirty) { updateTextures(); T3.dirty = false; }
-  T3.controls.update(); T3.renderer.render(T3.scene, T3.camera);
+  T3.controls.update(); fogFit(); T3.renderer.render(T3.scene, T3.camera);
 }
+/** le brouillard du décor reste toujours derrière le véhicule, quelle que soit la distance */
+function fogFit() { const d = T3.camera.position.distanceTo(T3.controls.target) + V().L; T3.scene.fog.near = d * 1.3; T3.scene.fog.far = d * 4; }
 function schedule3D(fast) {
   T3.dirty = false; clearTimeout(T3.timer);
   T3.timer = setTimeout(() => { T3.dirty = true; }, fast ? 90 : 30);
@@ -146,6 +148,6 @@ function shot3D(w, h, preset) {
   T3.camera.aspect = w / h; if (preset) camPreset(preset);
   if (T3.dirty) { updateTextures(); T3.dirty = false; }
   r.setPixelRatio(1); r.setSize(w, h, false); T3.camera.aspect = w / h; T3.camera.updateProjectionMatrix(); T3.controls.update();
-  r.render(T3.scene, T3.camera); const url = el.toDataURL('image/jpeg', 0.92);
+  fogFit(); r.render(T3.scene, T3.camera); const url = el.toDataURL('image/jpeg', 0.92);
   resize3D(); return url;
 }
