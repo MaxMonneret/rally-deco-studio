@@ -65,7 +65,8 @@ function objPath(o) { cRings(o); if (!o._p || o._pk !== (o._ck || o._wk)) { o._p
 
 /* ---------- historique ---------- */
 const H = { stack: [], idx: -1, lock: false };
-function snapshot() { return JSON.stringify({ name: S.name, veh: S.veh, paint: S.paint, layers: S.layers, objs: S.objs.map(o => { const c = Object.assign({}, o); delete c._wr; delete c._wk; delete c._ck; delete c._cr; delete c._p; delete c._pk; delete c._p0; return c; }), bgs: S.bgs.map(b => ({ id: b.id, name: b.name, x: b.x, y: b.y, w: b.w, h: b.h, op: b.op, vis: b.vis, src: b.src })) }); }
+const vehDef = () => { const o = {}; for (const k in VEHICLES.plan) if (k[0] !== '_') o[k] = VEHICLES.plan[k]; return o; };
+function snapshot() { return JSON.stringify({ name: S.name, veh: S.veh, vehDef: S.veh === 'plan' ? vehDef() : undefined, paint: S.paint, layers: S.layers, objs: S.objs.map(o => { const c = Object.assign({}, o); delete c._wr; delete c._wk; delete c._ck; delete c._cr; delete c._p; delete c._pk; delete c._p0; return c; }), bgs: S.bgs.map(b => ({ id: b.id, name: b.name, x: b.x, y: b.y, w: b.w, h: b.h, op: b.op, vis: b.vis, src: b.src, plan: b.plan })) }); }
 function commit(label) {
   if (H.lock) return;
   H.stack.length = H.idx + 1; H.stack.push(snapshot()); if (H.stack.length > 40) H.stack.shift(); H.idx = H.stack.length - 1;
@@ -74,8 +75,9 @@ function commit(label) {
 }
 function loadSnap(js, keepView) {
   const d = JSON.parse(js);
+  if (d.vehDef && (!VEHICLES.plan || JSON.stringify(vehDef()) !== JSON.stringify(d.vehDef))) { VEHICLES.plan = d.vehDef; vehOption(); } if (!VEHICLES[d.veh]) d.veh = 'p106';
   S.name = d.name; S.veh = d.veh; S.paint = d.paint; S.layers = d.layers; S.objs = d.objs.map(o => { o.lb = G.bbox(o.rings) || { w: 1, h: 1, cx: 0, cy: 0 }; return o; });
-  S.bgs = (d.bgs || []).map(b => { const o = Object.assign({}, b); o.img = new Image(); o.img.onload = () => draw(); o.img.src = b.src; return o; });
+  S.bgs = (d.bgs || []).map(b => { const o = Object.assign({}, b); o.img = new Image(); o.img.onload = () => { draw(); schedule3D(); }; o.img.src = b.src; return o; });
   S.sel = new Set([...S.sel].filter(id => objById(id)));
   _layK = null; for (const k in _clipCache) delete _clipCache[k];
   if (V()) V()._vg = null;
@@ -106,25 +108,31 @@ function drawBase(ctx, view, o = {}) {
   if (!o.noOutline) { fillRings(ctx, g.body); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = o.lw || 5; ctx.stroke(); }
   ctx.restore();
 }
-function drawOver(ctx, view, alpha) {
+function drawOver(ctx, view, alpha, tex) {
   const v = V(), g = viewGeom(v, view);
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const d of g.det || []) { fillRings(ctx, d.r); ctx.fillStyle = d.c === '#dfe3e6' ? '#c3ccd2' : d.c; ctx.fill('nonzero'); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.stroke(); }
   // vitres
   fillRings(ctx, g.glass); ctx.fillStyle = `rgba(32,44,56,${alpha})`; ctx.fill('nonzero');
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.stroke();
   // lignes de portes
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4;
   for (const l of g.lines) { ctx.beginPath(); ctx.moveTo(l[0][0], l[0][1]); ctx.lineTo(l[1][0], l[1][1]); ctx.stroke(); }
-  if (view === 'left' || view === 'right') for (const w of g.wheels) {
+  if (!tex && (view === 'left' || view === 'right')) for (const w of g.wheels) {
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r, 0, 7); ctx.fillStyle = '#16181b'; ctx.fill();
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r * 0.62, 0, 7); ctx.fillStyle = '#9aa0a6'; ctx.fill();
     ctx.beginPath(); ctx.arc(w.cx, w.cy, w.r * 0.2, 0, 7); ctx.fillStyle = '#50555a'; ctx.fill();
     ctx.strokeStyle = '#50555a'; ctx.lineWidth = w.r * 0.09; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832; ctx.beginPath(); ctx.moveTo(w.cx + Math.cos(a) * w.r * .2, w.cy + Math.sin(a) * w.r * .2); ctx.lineTo(w.cx + Math.cos(a) * w.r * .6, w.cy + Math.sin(a) * w.r * .6); ctx.stroke(); }
   }
   // dark parts (rétros, feux) redessinés au-dessus
-  for (const d of g.dark) { fillRings(ctx, [d]); ctx.fillStyle = '#2b2f34'; ctx.fill(); }
+  for (const d of tex ? g.texDark || [] : g.dark) { fillRings(ctx, [d]); ctx.fillStyle = '#2b2f34'; ctx.fill(); }
   for (const d of g.light) { fillRings(ctx, [d]); ctx.fillStyle = '#e8e8e8'; ctx.fill(); }
   ctx.restore();
+}
+/** plan blanc : la couleur de carrosserie choisie teinte le plan (sans effet si elle est blanche) */
+function tintPlan(ctx, w, h, rings) {
+  if (!S.bgs.some(b => b.plan && b.vis) || /^#f[0-9a-f]f[0-9a-f]f[0-9a-f]$/i.test(S.paint)) return;
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = S.paint; if (rings) { fillRings(ctx, rings); ctx.fill('nonzero'); } else ctx.fillRect(0, 0, w, h); ctx.restore();
 }
 function drawObjs(ctx, opt = {}) {
   for (const L of S.layers) {
@@ -160,7 +168,7 @@ function draw2D() {
   if (S.showBg) for (const b of S.bgs) { if (!b.vis || !b.img || !b.img.complete) continue; ctx.globalAlpha = b.op; ctx.drawImage(b.img, b.x, b.y, b.w, b.h); ctx.globalAlpha = 1; }
   const hasBg = S.showBg && S.bgs.some(b => b.vis);
   for (const vk of VIEWS) {
-    const r = R[vk]; ctx.save(); ctx.translate(r.x, r.y); if (hasBg) { fillRings(ctx, viewGeom(V(), vk).body); ctx.strokeStyle = 'rgba(255,60,0,.7)'; ctx.lineWidth = 3 / k; ctx.stroke(); } else drawBase(ctx, vk, { lw: 3 / k }); ctx.restore();
+    const r = R[vk]; ctx.save(); ctx.translate(r.x, r.y); if (hasBg) { tintPlan(ctx, r.w, r.h, viewGeom(V(), vk).body); fillRings(ctx, viewGeom(V(), vk).body); ctx.strokeStyle = 'rgba(255,60,0,.7)'; ctx.lineWidth = 3 / k; ctx.stroke(); } else drawBase(ctx, vk, { lw: 3 / k }); ctx.restore();
   }
   drawObjs(ctx);
   for (const vk of VIEWS) {

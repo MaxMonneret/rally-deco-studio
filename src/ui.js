@@ -293,7 +293,7 @@ function buildPaintChips() {
 function startUI() {
   const vs = $('#vehSel'); for (const k in VEHICLES) vs.append(h('option', { value: k }, VEHICLES[k].name));
   const fsel = FONT_LIST.map(f => `<option value="${f[0]}">${f[1]}</option>`).join(''); $('#txtFont').innerHTML = fsel;
-  $('#vehSel').onchange = e => { if (S.objs.length && !confirm('Changer de véhicule : les éléments seront replacés selon le nouveau gabarit. Continuer ?')) { e.target.value = S.veh; return; } const old = S.objs; S.veh = e.target.value; _layK = null; for (const k in _clipCache) delete _clipCache[k]; S.objs = []; S.bgs = S.bgs; commit(); build3D(); fitView(); toast('Véhicule changé. Utilisez « Déco auto » pour régénérer une déco adaptée.'); };
+  $('#vehSel').onchange = e => { if (S.objs.length && !confirm('Changer de véhicule : les éléments seront replacés selon le nouveau gabarit. Continuer ?')) { e.target.value = S.veh; return; } const old = S.objs; S.veh = e.target.value; _layK = null; for (const k in _clipCache) delete _clipCache[k]; S.objs = []; S.bgs = S.bgs.filter(b => !b.plan); commit(); build3D(); fitView(); toast('Véhicule changé. Utilisez « Déco auto » pour régénérer une déco adaptée.'); };
   $('#paint').oninput = e => { S.paint = e.target.value; draw(); schedule3D(true); }; $('#paint').onchange = () => commit();
   $('#projName').onchange = e => { S.name = e.target.value; commit(); };
   $('#snapSel').onchange = e => { S.snap = parseFloat(e.target.value); };
@@ -312,6 +312,7 @@ function startUI() {
   $('#genTarget').onchange = () => { const t = $('#genTarget').value, v = V(); const base = t === 'top' ? [v.W * .8, v.L * .3] : t === 'front' || t === 'rear' ? [v.W * .8, v.H * .3] : [v.L * .5, v.H * .35]; $('#genW').value = Math.round(base[0]); $('#genH').value = Math.round(base[1]); };
   $('#genTarget').dispatchEvent(new Event('change'));
   $('#logoFile').onchange = e => { if (e.target.files[0]) importLogo(e.target.files[0]); e.target.value = ''; };
+  $('#planFile').onchange = e => { if (e.target.files[0]) importPlan(e.target.files[0]); e.target.value = ''; };
   $('#bgFile').onchange = e => { if (e.target.files[0]) addBgFromFile(e.target.files[0]); e.target.value = ''; };
   buildKit(); buildPaintChips(); buildModelUI();
   $('#blankGo').onclick = () => {
@@ -338,7 +339,7 @@ function startUI() {
   $('#shot3d').onclick = () => { const u = shot3D(2000, 1125); const a = document.createElement('a'); a.href = u; a.download = slug(S.name) + '_3D.jpg'; a.click(); camPreset('34av'); };
   initCanvas();
   window.addEventListener('dragover', e => e.preventDefault());
-  window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; if (/\.(png|jpe?g|webp)$/i.test(f.name)) addBgFromFile(f); else if (/\.svg$/i.test(f.name)) importLogo(f); else if (/\.json$/.test(f.name)) { const rd = new FileReader(); rd.onload = () => { loadSnap(rd.result); commit(); build3D(); fitView(); }; rd.readAsText(f); } });
+  window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; if (/\.(ai|pdf)$/i.test(f.name)) importPlan(f); else if (/\.(png|jpe?g|webp)$/i.test(f.name)) addBgFromFile(f); else if (/\.svg$/i.test(f.name)) importLogo(f); else if (/\.json$/.test(f.name)) { const rd = new FileReader(); rd.onload = () => { loadSnap(rd.result); commit(); build3D(); fitView(); }; rd.readAsText(f); } });
   // projet
   let restored = false;
   try { const sv = localStorage.getItem('rds_autosave'); if (sv && location.search.indexOf('new') < 0) { loadSnap(sv); restored = true; } } catch (e) { }

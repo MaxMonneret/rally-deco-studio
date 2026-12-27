@@ -21,7 +21,7 @@
 </header>
 <main>
   <aside id="left">
-    <div class="tabs"><button class="tab on" data-t="tAuto">Déco auto</button><button class="tab" data-t="tPat">Motifs</button><button class="tab" data-t="tTxt">Texte / Logo</button><button class="tab" data-t="tKit">Kit rallye</button><button class="tab" data-t="tKit">Kit rallye</button><button class="tab" data-t="tBg">Fonds</button></div>
+    <div class="tabs"><button class="tab on" data-t="tAuto">Déco auto</button><button class="tab" data-t="tPat">Motifs</button><button class="tab" data-t="tTxt">Texte / Logo</button><button class="tab" data-t="tKit">Kit rallye</button><button class="tab" data-t="tBg">Fonds</button></div>
 
     <section id="tAuto" class="tabp on">
       <p class="hint">Choisissez un style : l'appli compose une déco complète (côtés, capot, toit, coffre, faces) en <b>couleurs vinyle superposées</b>, avec ronds de porte, équipage, sponsors et bandeau pare-brise. Tout reste modifiable.</p>
@@ -39,8 +39,6 @@
       <label class="chk"><input type="checkbox" id="aClear" checked> Remplacer la déco actuelle</label>
       <button id="styleGo" class="primary wide">✨ Générer la déco</button>
       <button id="blankGo" class="wide" title="Efface la déco et garde la voiture nue">▢ Voiture vierge (partir de zéro)</button>
-      <div class="ptitle small">Couleur de la carrosserie</div><div id="paintChips" class="btnrow"></div>
-      <button id="blankGo" class="wide" title="Efface la déco et garde la voiture nue : vous composez tout vous-même">▢ Voiture vierge (partir de zéro)</button>
       <div class="ptitle small">Couleur de la carrosserie</div><div id="paintChips" class="btnrow"></div>
     </section>
 
@@ -81,9 +79,11 @@
 
     <section id="tKit" class="tabp"></section>
 
-    <section id="tKit" class="tabp"></section>
-
     <section id="tBg" class="tabp">
+      <div class="ptitle">Mon plan 2D → 3D</div>
+      <p class="hint">Donnez votre plan (côtés, dessus, face, arrière) en .ai, .pdf, .svg, .png ou .jpg : les vues sont reconnues, mises à l'échelle 1, et la 3D est sculptée d'après leurs silhouettes. Rien n'est envoyé sur internet.</p>
+      <label class="btn wide primary">Créer la 3D depuis mon plan…<input type="file" id="planFile" accept=".ai,.pdf,.svg,image/*" hidden></label>
+      <div class="ptitle small">Fond simple</div>
       <p class="hint">Ajoutez la photo ou le plan de votre véhicule (PNG / JPG / SVG) comme guide, puis <b>calibrez l'échelle</b> en cliquant 2 points de distance connue. Glisser-déposer d'une image sur la page = fond.</p>
       <label class="btn wide">Importer un fond / gabarit…<input type="file" id="bgFile" accept="image/*" hidden></label>
       <div id="bgList"></div>
@@ -137,6 +137,7 @@
   </div>
 </div></div>
 <div id="toast"></div>
+<!--__PDFJS__-->
 <script>/*__SCRIPTS__*/</script>
 </body>
 </html>

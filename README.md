@@ -8,11 +8,23 @@ Un seul fichier HTML, **sans installation, sans compte, hors-ligne** : ouvrez `d
 
 ![Appli](docs/img/app-wrc.png)
 
+## Plan 2D → 3D (nouveau)
+
+Onglet **Fonds ▸ Créer la 3D depuis mon plan…** (ou glisser un `.ai` / `.pdf` sur la page) :
+
+1. les vues (côtés, dessus, face, arrière) sont reconnues ; corrigez leur rôle ou tournez-les si besoin ;
+2. indiquez la **longueur réelle** du véhicule : tout passe à l'échelle 1 ;
+3. la carrosserie 3D est sculptée à partir des silhouettes, et chaque vue 2D l'habille.
+
+Le `.ai` doit être enregistré avec « Créer un fichier compatible PDF ». Tout se passe sur votre ordinateur, rien n'est envoyé.
+Limites : la 3D vient de silhouettes (pas de creux de portes ni de relief de pare-chocs), et les phares d'un plan importé ne sont pas évités automatiquement par la déco (les vitres oui, quand elles sont reconnues).
+Lecture PDF/AI : [pdf.js](https://github.com/mozilla/pdf.js) 3.11.174, licence Apache 2.0.
+
 ## Ce que ça fait
 
 | | |
 |---|---|
-| **Planche 5 vues à l'échelle 1:1 (mm)** | côté gauche, côté droit, dessus, face avant, face arrière – comme vos modèles « 106 » / « Valdenaire ». 5 gabarits intégrés : citadine rallye, WRC/Rally2, pick-up/4x4, utilitaire, camion 7,5 t |
+| **Planche 5 vues à l'échelle 1:1 (mm)** | côté gauche, côté droit, dessus, face avant, face arrière. 5 gabarits intégrés : citadine rallye, WRC/Rally2, pick-up/4x4, utilitaire, camion 7,5 t |
 | **Vue 3D temps réel** | la déco est plaquée sur une carrosserie 3D (flancs, toit/capot/coffre, faces). Rotation à la souris, vues prédéfinies, capture JPG |
 | **Déco auto « comme un designer »** | 10 styles complets en **aplats superposés, sans dégradé** (pensé plotter monocouche) : *Griffures Rallye*, *Boue & Splash*, *Facettes*, *Racing Stripes + Swoosh*, *Rafale WRC*, *Éclats Lime*, *Topo Gravel*, *Alvéoles Hybrid*, *Rétro Groupe B*, *Éclair Groupe A*, *Bicolore Biseauté*, *Camo Rallye*, *Sobre Groupe N*, *Deux tons Groupe A*, *Damier de toit*, *Courbes Rallye 2*, *Camion / Pro*. Option côtés gauche/droit différents. Les décos auto ne débordent plus sur les vitres. Ajoute ronds de porte, n° de course, équipage, sponsors de bas de caisse, bandeau pare-brise. Bouton 🎲 pour une autre variante |
 | **Calques = couleurs de vinyle** | superposition de couleurs (ordre bas → haut), visibilité, verrouillage, palette de vinyles usuels |

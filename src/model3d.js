@@ -116,8 +116,8 @@ function addModelMeshes(g, v) {
     const arr = groups[k]; if (!arr.length) continue;
     const pos = new Float32Array(arr.length * 3), nor = new Float32Array(arr.length * 3), uv = new Float32Array(arr.length * 2);
     arr.forEach((q, i) => { pos.set(q.slice(0, 3), i * 3); nor.set(q.slice(3, 6), i * 3); uv.set(q.slice(6, 8), i * 2); });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const m = new THREE.Mesh(geo, k === 'dark' ? dark : k === 'tyre' ? tyre : T3.mats[k]); m.castShadow = m.receiveShadow = true; g.add(m);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aDark', new THREE.BufferAttribute(new Float32Array(arr.length), 1));
+    const m = new THREE.Mesh(geo, k === 'dark' ? dark : k === 'tyre' ? tyre : T3.bodyMat); m.castShadow = m.receiveShadow = true; g.add(m);
   }
   return true;
 }
