@@ -10374,7 +10374,7 @@ const _prev = {};
 function stylePreview(key, pal) {
   const k = S.veh + (S.veh === 'plan' ? VEHICLES.plan.name : '') + '|' + pal + '|' + key; if (_prev[k]) return _prev[k];
   const keep = { objs: S.objs, layers: S.layers, sel: S.sel, paint: S.paint, autoPaint: S.autoPaint }, c = document.createElement('canvas'), r = REG().left, w = 440, kx = w / (r.w + 60); c.width = w; c.height = Math.round((r.h + 50) * kx); const x = c.getContext('2d');
-  try { S.objs = []; S.layers = []; S.paint = '#ffffff'; applyStyle(key, { num: '12', pal }); x.scale(kx, kx); x.translate(30, 25); drawBase(x, 'left', { lw: 8 }); x.save(); x.translate(-r.x, -r.y); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); drawObjs(x); x.restore(); drawOver(x, 'left', .82); } finally { Object.assign(S, keep); }
+  try { S.objs = []; S.layers = []; S.paint = '#ffffff'; applyStyle(key, { num: '12', pal }); x.scale(kx, kx); x.translate(30, 25); drawBase(x, 'left', { lw: 8 }); drawOver(x, 'left', .82); x.save(); x.translate(-r.x, -r.y); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); drawObjs(x); x.restore(); } finally { Object.assign(S, keep); }
   return (_prev[k] = c.toDataURL('image/png'));
 }
 
