@@ -21,7 +21,7 @@ function faceBody(v, front) {
 /** vitres du dessus : celles de la 106, recalées sur les repères du véhicule */
 function topGlass(v) {
   const m = VEHICLES.p106, X = [[0, 0], [m.ws[0], v.ws[0]], [m.ws[1], v.ws[1]], [m.door[1], v.door[1]], [m.rg[0], v.rg[0]], [m.rg[1], v.rg[1]], [m.L, v.L]], f = v.flare || 0, k = (v.W - 2 * f) / m.W;
-  return (m._gt = m._gt || m.sil.glass.top.map(r => roundPoly(simp(r, 9), 14))).map(r => r.map(p => [Math.round(p[0] * k + f), Math.round(interp(X, p[1]))]));
+  return m._gt.map(r => r.map(p => [Math.round(p[0] * k + f), Math.round(interp(X, p[1]))]));
 }
 /** véhicule relevé sur photo de profil : d.cv convertit les pixels (x, y) de la photo en mm (x depuis l'avant, hauteur) */
 function makeCar(d) {
@@ -74,7 +74,7 @@ const ribs = (z0, z1, y0, y1, st) => { const o = []; for (let z = z0; z < z1; z 
   const PL = y => [[-260, y], [260, y], [260, y + 110], [-260, y + 110]];
   // 106 S16 : silhouette et vitres du plan, optiques / boucliers / joints repris sur photos de face et de profil
   const p = VEHICLES.p106, hy = r => simp(r, 7).map(q => [q[0], p.H - q[1]]); p.name = 'Peugeot 106 S16';
-  Object.assign(p, { lip: true, mirror: [1390, 925], fin: finishCar }); p.sil.own = true; p.sil.lines = {};
+  Object.assign(p, { lip: true, mirror: [1390, 925], fin: finishCar }); p.sil.own = true; p.sil.lines = {}; p._gt = p.sil.glass.top.map(r => roundPoly(simp(r, 9), 14)); // à lire avant que finishCar ne remplace les vitres
   p.spec = JSON.parse(JSON.stringify({ cap: 275, glass: p.sil.glass.left.filter(r => Math.min(...r.map(q => q[0])) > 1200).map(hy),
     fs: [[0, 963], [217, 963], [672, 951], [628, 1105], [561, 1232], [507, 1308], [449, 1326], [0, 1340]], rs: [[0, 929], [198, 929], [616, 951], [569, 1120], [511, 1233], [470, 1262], [217, 1280], [0, 1283]],
     lines: [[[1365, 905], [1285, 862], [1262, 600], [1272, 345], [1312, 300], [2275, 300], [2306, 345], [2312, 600], [2306, 905], [2300, 1290]], [[2205, 755], [2212, 798], [2292, 798], [2292, 752], [2205, 755]], [[285, 752], [600, 838], [985, 912]], [[1070, 272], [2760, 272]], [[2400, 915], [3080, 930]], [[3470, 610], [3470, 668]]],
